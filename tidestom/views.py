@@ -11,6 +11,7 @@ from custom_code.models import (
     TidesTarget,
     HumanClassification,
     PipelineClassificationGlobal,
+    PipelineClassificationSuperfit,
     PipelineClassificationSnid,
     TidesSpec,
     TidesClass,
@@ -196,7 +197,7 @@ class MyTargetDetailView(DetailView):
             else:
                 context['aggregated_pipeline_class'] = None
 
-            # Per-spectrum pipeline classifications (Global + SNID)
+            # Per-spectrum pipeline classifications (Global + NGSF + SNID)
             spec_list = list(spectra_qs)
             per_spec = []
             for spec in spec_list:
@@ -211,6 +212,16 @@ class MyTargetDetailView(DetailView):
                 except Exception as e:
                     logger.warning(f"Error loading global classification for target={target.pk} specid={specid}: {e}")
                     g = None
+                try:
+                    ngsf = (
+                        PipelineClassificationSuperfit.objects
+                        .filter(tides=target, tides_specid=specid)
+                        .order_by('-probability')
+                        .first()
+                    )
+                except Exception as e:
+                    logger.warning(f"Error loading NGSF classification for target={target.pk} specid={specid}: {e}")
+                    ngsf = None
                 try:
                     sn = (
                         PipelineClassificationSnid.objects
@@ -227,6 +238,7 @@ class MyTargetDetailView(DetailView):
                     'specid': specid,
                     'obs_date': getattr(spec, 'obs_date', None),
                     'global': g,
+                    'ngsf': ngsf,
                     'snid': sn,
                 })
             context['pipeline_classifications'] = per_spec

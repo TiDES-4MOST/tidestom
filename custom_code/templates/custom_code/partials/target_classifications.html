@@ -45,7 +45,7 @@
     {% for snid_classification in snid_classifications %}
       <li>
         <strong>Type:</strong> {{ snid_classification.sn_type }},
-        <strong>Probability:</strong> {{ snid_classification.probability|floatformat:2 }}
+        <strong>rlap:</strong> {{ snid_classification.probability|floatformat:2 }}
         {% if snid_classification.z %},
         <strong>z:</strong> {{ snid_classification.z|floatformat:3 }}{% endif %}{% if snid_classification.zerr %}±{{ snid_classification.zerr|floatformat:3 }}{% endif %}{% if snid_classification.phase %},
         <strong>Phase:</strong> {{ snid_classification.phase|floatformat:1 }} d{% endif %}
