@@ -39,13 +39,29 @@
   <p><strong>Auto Classifications:</strong> None</p>
 {% endif %}
 
+{% if ngsf_classifications %}
+  <p><strong>NGSF Classifications:</strong></p>
+  <ul>
+    {% for ngsf_classification in ngsf_classifications %}
+      <li>
+        <strong>Type:</strong> {{ ngsf_classification.sn_type }},
+        <strong>Probability:</strong> {{ ngsf_classification.probability|floatformat:2 }}
+        {% if ngsf_classification.z != None %},
+        <strong>z:</strong> {{ ngsf_classification.z|floatformat:3 }}{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p><strong>NGSF Classifications:</strong> None</p>
+{% endif %}
+
 {% if snid_classifications %}
   <p><strong>SNID Classifications:</strong></p>
   <ul>
     {% for snid_classification in snid_classifications %}
       <li>
         <strong>Type:</strong> {{ snid_classification.sn_type }},
-        <strong>Probability:</strong> {{ snid_classification.probability|floatformat:2 }}
+        <strong>rlap:</strong> {{ snid_classification.probability|floatformat:2 }}
         {% if snid_classification.z %},
         <strong>z:</strong> {{ snid_classification.z|floatformat:3 }}{% endif %}{% if snid_classification.zerr %}±{{ snid_classification.zerr|floatformat:3 }}{% endif %}{% if snid_classification.phase %},
         <strong>Phase:</strong> {{ snid_classification.phase|floatformat:1 }} d{% endif %}

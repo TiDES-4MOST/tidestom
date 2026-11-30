@@ -1151,13 +1151,24 @@ function getCookie(name) {
           {% endif %}
 
           <br>
+          <u><strong>NGSF:</strong></u>
+          {% if item.ngsf %}
+            <br><strong>Class:</strong> {{ item.ngsf.sn_type|default:"—" }}
+            {% if item.ngsf.z != None %}<br><strong>Redshift:</strong> {{ item.ngsf.z|floatformat:3 }}{% endif %}
+            {% if item.ngsf.probability != None %}<br><strong>Probability:</strong> {{ item.ngsf.probability|floatformat:3 }}{% endif %}
+            {% if item.ngsf.version %}<br><strong>Version:</strong> {{ item.ngsf.version }}{% endif %}
+          {% else %}
+            <br><i>No NGSF classification.</i>
+          {% endif %}
+
+          <br>
           <u><strong>SNID:</strong></u>
           {% if item.snid %}
             <br><strong>Class:</strong> {{ item.snid.sn_type|default:"—" }}
             {% if item.snid.phase %}<br><strong>Phase:</strong> {{ item.snid.phase|floatformat:1 }} d{% endif %}
             {% if item.snid.z %}<br><strong>Redshift:</strong> {{ item.snid.z|floatformat:3 }}{% endif %}
             {% if item.snid.zerr %}±{{ item.snid.zerr|floatformat:3 }}{% endif %}
-            {% if item.snid.probability %}<br><strong>Probability:</strong> {{ item.snid.probability|floatformat:3 }}{% endif %}
+            {% if item.snid.probability != None %}<br><strong>rlap:</strong> {{ item.snid.probability|floatformat:3 }}{% endif %}
             {% if item.snid.version %}<br><strong>Version:</strong> {{ item.snid.version }}{% endif %}
           {% else %}
             <br><i>No SNID classification.</i>
