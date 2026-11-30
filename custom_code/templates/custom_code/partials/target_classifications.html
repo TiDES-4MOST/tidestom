@@ -39,6 +39,22 @@
   <p><strong>Auto Classifications:</strong> None</p>
 {% endif %}
 
+{% if ngsf_classifications %}
+  <p><strong>NGSF Classifications:</strong></p>
+  <ul>
+    {% for ngsf_classification in ngsf_classifications %}
+      <li>
+        <strong>Type:</strong> {{ ngsf_classification.sn_type }},
+        <strong>Probability:</strong> {{ ngsf_classification.probability|floatformat:2 }}
+        {% if ngsf_classification.z != None %},
+        <strong>z:</strong> {{ ngsf_classification.z|floatformat:3 }}{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p><strong>NGSF Classifications:</strong> None</p>
+{% endif %}
+
 {% if snid_classifications %}
   <p><strong>SNID Classifications:</strong></p>
   <ul>
