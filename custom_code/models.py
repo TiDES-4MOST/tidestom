@@ -346,6 +346,7 @@ class PipelineClassificationGlobal(models.Model):
     phase = models.FloatField(null=True, blank=True)
     z = models.FloatField(null=True, blank=True)
     zerr = models.FloatField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
     class Meta:
         managed = False
         db_table = 'pipeline_classification_global'
@@ -369,6 +370,7 @@ class PipelineClassificationSuperfit(models.Model):
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
     z = models.FloatField(null=True, blank=False)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
@@ -393,6 +395,7 @@ class PipelineClassificationSnid(models.Model):
     z = models.FloatField(null=True, blank=True)
     zerr = models.FloatField(null=True, blank=True)
     results_file = models.TextField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
     class Meta:
         managed = False
         db_table = 'pipeline_classification_snid'
@@ -413,6 +416,7 @@ class PipelineClassificationDash(models.Model):
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
     z = models.FloatField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
@@ -433,6 +437,7 @@ class PipelineClassificationEd(models.Model):
     sn_type = models.CharField(max_length=50, null=True, blank=True)
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
