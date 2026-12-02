@@ -2,7 +2,7 @@
 
 <div id="spectrum-buttons">
     {% for sn_type in sn_types %}
-    <button onclick="renderSpectrum('{{ sn_type }}')">{{ sn_type }}</button>
+    <button type="button" class="spectrum-type-button" data-sn-type="{{ sn_type }}">{{ sn_type }}</button>
     {% endfor %}
 </div>
 
@@ -10,8 +10,18 @@
 
 <script>
     async function renderSpectrum(snType) {
-        const response = await fetch('/api/average-spectrum/' + snType + '/');
-        const data = await response.json();
+        const url = '{% url "average_spectrum_by_type" "__SN_TYPE__" %}'
+            .replace('__SN_TYPE__', encodeURIComponent(snType));
+        let data;
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            data = await response.json();
+        } catch (error) {
+            console.error('Unable to load average spectrum:', error);
+            document.getElementById('averagespectrum').textContent = 'Unable to load average spectrum.';
+            return;
+        }
 
         const spectrumData = [{
             type: 'scatter',
@@ -22,26 +32,24 @@
             line: { color: '#0542D1' }
         }];
 
-        Plotly.newPlot(
-        'averagespectrum', 
-        spectrumData, 
-        {
+        Plotly.newPlot('averagespectrum', spectrumData, {
             title: 'Average Spectrum',
-            xaxis: { 
+            xaxis: {
                 title: { text: 'Wavelength (Å)' },
                 automargin: true
             },
-            yaxis: { 
+            yaxis: {
                 title: { text: 'Flux' },
                 automargin: true
             },
             height: 400,
             width: 400
-    });
+        });
     }
 
-    // render the first classification type by default on page load
-    {% if sn_types %}
-    renderSpectrum('{{ sn_types.0 }}');
-    {% endif %}
+    const spectrumButtons = document.querySelectorAll('#spectrum-buttons .spectrum-type-button');
+    spectrumButtons.forEach(button => {
+        button.addEventListener('click', () => renderSpectrum(button.dataset.snType));
+    });
+    if (spectrumButtons.length) renderSpectrum(spectrumButtons[0].dataset.snType);
 </script>
