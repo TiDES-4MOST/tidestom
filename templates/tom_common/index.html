@@ -8,7 +8,47 @@
 
     <h2 class="text-center">The Time Domain Extragalactic Survey</h2>
     <p class="text-center"><img src="{% static 'tom_common/img/logo-color.png' %}" style="max-width: 400px;" alt="TiDES Logo"></p>
-    <h3 class="text-center">The industralisation of transient spectroscopy.</h3>
+    <h3 class="text-center">The industrialisation of transient spectroscopy.</h3>
+
+    <!-- About TiDES -->
+    <h4 class="mt-4">About TiDES</h4>
+    <p>
+      The Time Domain Extragalactic Survey (TiDES) is one of the surveys of the
+      <a href="https://www.4most.eu" target="_blank" rel="noopener">4-metre Multi-Object Spectroscopic Telescope (4MOST)</a>,
+      a fibre-fed spectroscopic facility on ESO's VISTA telescope. TiDES is designed to meet the spectroscopic
+      needs of the Vera C. Rubin Observatory's Legacy Survey of Space and Time (LSST) era, providing
+      classifications and redshifts for optical transients, their host galaxies, and active galactic nuclei (AGN).
+    </p>
+    <p>
+      Over a five-year survey, TiDES will use around 250,000 fibre-hours to pursue three main science goals:
+    </p>
+    <ul>
+      <li>live spectroscopic classification of more than 30,000 supernova-like transients;</li>
+      <li>comprehensive follow-up of more than 200,000 transient host galaxies to measure redshifts, enabling
+        precision cosmology with the largest-ever sample of Type Ia supernovae;</li>
+      <li>repeat spectroscopy of AGN to enable reverberation-mapping studies.</li>
+    </ul>
+    <p>
+      The full survey design is described in
+      <a href="https://doi.org/10.3847/1538-4357/adff4e" target="_blank" rel="noopener">Frohmaier et al. (2025), <em>The Astrophysical Journal</em>, 992, 158</a>
+      (<a href="https://arxiv.org/abs/2501.16311" target="_blank" rel="noopener">arXiv:2501.16311</a>).
+    </p>
+
+    <!-- Public access -->
+    <h4 class="mt-4">Looking for our classifications?</h4>
+    <p>
+      Everything TiDES has classified so far is publicly available. Click
+      <strong>Classifications</strong> in the navigation bar at the top of the page (or use the button below)
+      to browse and search all classified objects.
+    </p>
+    {# TODO: replace the href below with the real Classifications URL, ideally using a url tag with your URL name #}
+    <p><a class="btn btn-primary" href="/public/classifications/">Browse classifications</a></p>
+
+    <!-- Coming soon -->
+    <h4 class="mt-4">Coming soon</h4>
+    <ul>
+      <li>An API to retrieve TiDES classifications programmatically</li>
+    </ul>
 
     <!-- END MODIFIED CONTENT -->
   </div>
@@ -19,21 +59,37 @@
         Latest Targets
       </div>
       {% recent_targets %}
+    </div>
   </div>
 
 </div>
 
-<div style="display:flex; flex-direction: row; gap: 45px;">
+<!-- Plots -->
+<hr>
+<h4>TiDES at a glance</h4>
+<p class="text-muted">
+  These plots update automatically as new spectra are classified. Together they show what TiDES has
+  found so far: which types of transients we see, how quickly the sample is growing, and how far away
+  each type is.
+</p>
+
+<div style="display:flex; flex-direction: row; flex-wrap: wrap; gap: 45px;">
 <!-- pie chart -->
   <div>
-    <h5>Supernova Classifications</h5>
+    <h5>Transient Classifications</h5>
     <div id="piechart" style="width: 400px; height: 400px;"></div>
+    <p class="text-muted small" style="max-width: 400px;">
+      The share of classified transients in each transient type.
+    </p>
   </div>
 
 <!-- classification timeline -->
   <div>
     <h5> Classification Timeline </h5>
     <div id="timeline" style="width: 400px; height: 400px;"></div>
+    <p class="text-muted small" style="max-width: 400px;">
+      The running total of TiDES classifications over time.
+    </p>
   </div>
 
 
@@ -41,59 +97,26 @@
   <div>
     <h5> Redshift by Classification </h5>
     <div id="redshiftplot" style="width: 400px; height: 400px;"></div>
+    <p class="text-muted small" style="max-width: 400px;">
+      The redshift of each classified object, grouped by type. 
+    </p>
   </div>
 </div>
 
-<body>
-  
-  <h5> Supernova Classifications </h5>
-  <div id="supernovapiechart" style="width: 400px; height: 400px;"></div>
-
-
-  <script src="https://cdn.plot.ly/plotly-3.6.0.min.js"></script> <!-- 3.6.0 is the latest version of plotly.js as of June 2026 -->
-  <script>
-    const COLOURS = [
-        '#B912D1', '#0542D1', '#17A008', '#638604', '#735401', '#6A1F00', '#3C0000'
-        ];
-
-    async function renderChart() {
-      const response = await fetch('{% url "classification_data" %}');
-      const data = await response.json();
-
-      const chartData = [{
-        type: 'pie',
-        labels: data.labels,
-        values: data.counts,
-        marker: {
-          colors: COLOURS.slice(0, data.labels.length)
-        },
-        textinfo: 'label+percent'
-      }];
-
-      const layout = {
-        title: 'Supernova Classifications',
-        height: 400,
-        width: 400
-      };
-
-      Plotly.newPlot('supernovapiechart', chartData, layout);
-    }
-
-    renderChart();
-  </script>
-
-  {% average_spectrum_data %}
-
-</body>
 <script src="https://cdn.plot.ly/plotly-3.6.0.min.js"></script> <!-- 3.6.0 is the latest version of plotly.js as of June 2026 -->
 <script>
   const COLOURS = [
       '#B912D1', '#0542D1', '#17A008', '#638604', '#735401', '#6A1F00', '#3C0000'
       ];
 
+  async function fetchChartData(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
   async function renderPieChart() {
-    const response = await fetch('{% url "classification_data" %}');
-    const data = await response.json();
+    const data = await fetchChartData('{% url "classification_data" %}');
 
     const chartData = [{
       type: 'pie',
@@ -115,8 +138,7 @@
   }
 
   async function renderTimeline() {
-    const response = await fetch('{% url "classification_timeline_data" %}');
-    const data = await response.json();
+    const data = await fetchChartData('{% url "classification_timeline_data" %}');
 
     const cumulative_counts = [];
     let cumulative_sum = 0;
@@ -151,8 +173,7 @@
   }
 
   async function renderRedshiftPlot() {
-    const response = await fetch('{% url "redshift_plot_data" %}');
-    const data = await response.json();
+    const data = await fetchChartData('{% url "redshift_plot_data" %}');
     const types = [...new Set(data.sn_types)]; // Get unique types
     const colourmap = {};
     types.forEach((type, index) => {
@@ -181,9 +202,16 @@
       );
   }
 
-  renderPieChart();
-  renderTimeline();
-  renderRedshiftPlot();
+  [
+    ['piechart', renderPieChart],
+    ['timeline', renderTimeline],
+    ['redshiftplot', renderRedshiftPlot]
+  ].forEach(([id, render]) => {
+    render().catch(error => {
+      console.error(`Unable to load ${id}:`, error);
+      document.getElementById(id).textContent = 'Unable to load chart.';
+    });
+  });
 
 
 
@@ -191,5 +219,33 @@
 
 {% average_spectrum_data %}
 
+<!-- Contact and credits -->
+<hr>
+<div class="row mt-4 mb-4">
+  <div class="col-md-6">
+    <h4>Contact</h4>
+    <p>
+      <strong>Principal Investigator:</strong><br>
+      Kate Maguire, Trinity College Dublin<br>
+    </p>
+    <p>
+      <strong>Technical support (classifications and data access):</strong><br>
+      Phil Wiseman, University of Southampton<br>
+    </p>
+  </div>
+  <div class="col-md-6">
+    <h4>Credits</h4>
+    <p>
+      This portal was developed by Chris Duffy, Phil Wiseman, Tomás Müller-Bravo, Chris Frohmaier, Berk Topçu, Peter Clark,
+      Georgios Dimitriadis, Grace Clarke, and Yue Zhao on behalf of the TiDES team, and is built on the
+      <a href="https://tom-toolkit.readthedocs.io" target="_blank" rel="noopener">TOM Toolkit</a>.
+      TiDES is part of the <a href="https://www.4most.eu" target="_blank" rel="noopener">4MOST</a> consortium.
+    </p>
+    <p class="text-muted small">
+      If you use TiDES classifications in your research, please cite
+      <a href="https://doi.org/10.3847/1538-4357/adff4e" target="_blank" rel="noopener">Frohmaier et al. (2025)</a>.
+    </p>
+  </div>
+</div>
 
 {% endblock %}
