@@ -53,6 +53,8 @@ class TidesTarget(TomTarget):
     z_source = models.CharField(max_length=50, null=True, blank=True)
     confidence = models.FloatField(null=True, blank=True)
     released = models.BooleanField(default=False)
+    survey_identifiers = models.JSONField(default=dict, blank=True)
+    photometry_events = models.JSONField(default=dict, blank=True)
 
     class Meta:
         managed = False

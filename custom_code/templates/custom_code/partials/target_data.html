@@ -37,20 +37,17 @@
     {% endif %}
   {% endfor %}
   
-  <!-- Lasair link ZTF -->
-  <dt class="col-sm-6">Lasair-ZTF</dt>
-  {% if ztflink != '' %}
-    <dd class="col-sm-6"><a href="{{ ztflink }}" target="_blank">{{ ztfname }}</a></dd>
-  {% else %}
-    <dd class="col-sm-6"></dd>
-  {% endif %}
-  <!-- Lasair link LSST -->
-  <dt class="col-sm-6">Lasair-LSST</dt>
-  {% if lsstlink != '' %}
-    <dd class="col-sm-6"><a href="{{ lsstlink }}" target="_blank">{{ lsstname }}</a></dd>
-  {% else %}
-    <dd class="col-sm-6"></dd>
-  {% endif %}
+  {% for survey in surveys %}
+    <dt class="col-sm-6">{{ survey.name }}</dt>
+    <dd class="col-sm-6">
+      {% if survey.url %}<a href="{{ survey.url }}" target="_blank" rel="noopener noreferrer">{{ survey.identifier }}</a>
+      {% else %}{{ survey.identifier }}{% endif %}
+      {% if survey.cone_search %}<small class="text-muted" title="Nearest Lasair cone-search match, not a stored survey ID">(cone match)</small>{% endif %}
+    </dd>
+  {% empty %}
+    <dt class="col-sm-6">Survey IDs</dt>
+    <dd class="col-sm-6">Not available</dd>
+  {% endfor %}
 </dl>
 
 <dl class="row">

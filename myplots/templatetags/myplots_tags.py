@@ -17,7 +17,7 @@ from .spectroscopy_settings import (
 )
 from .photometry_settings import plot_lightcurves, fetch_target_lasair
 from tidestom.settings import BROKERS
-from custom_code.models import PipelineClassificationGlobal, PipelineClassificationSnid
+from custom_code.models import PipelineClassificationGlobal, PipelineClassificationSnid, TidesSpec
 lasair_ztf_token = BROKERS['LASAIR']['ztf_api_key']
 lasair_lsst_token = BROKERS['LASAIR']['lsst_api_key']
 
@@ -285,6 +285,7 @@ def target_photometry(context, target, dataproduct=None):
               "lsst": lasair_lsst_token,
               }
     photometry_list = []
+    survey_identifiers = getattr(target, 'survey_identifiers', None) or {}
     for survey, token in tokens.items():
         # check if the Lasair's API key is set
         if token is None or token == "":
@@ -295,10 +296,13 @@ def target_photometry(context, target, dataproduct=None):
             #    phot = fetch_target_lasair(49.1384664, 44.9725084, survey)  # ZTF25aacedrs for testing
             #if survey == "lsst":
             #    phot = fetch_target_lasair(57.421526, -48.269298, survey)  # 313761042284412983 for testing
-            phot = fetch_target_lasair(target.ra, target.dec, survey)
-            photometry_list.append(phot)
+            target_name = next((str(value) for name, value in survey_identifiers.items()
+                                if name.upper() == survey.upper() and value is not None and str(value).strip()), None)
+            phot = fetch_target_lasair(target.ra, target.dec, survey, target_name=target_name)
+            if phot is not None and not phot.empty:
+                photometry_list.append(phot)
         except Exception as exc:
-            return {'target': target, 'plot': exc}
+            warnings.warn(f"Unable to load {survey.upper()} photometry: {exc}", UserWarning)
 
     if len(photometry_list) == 0:
         # tokens not set
@@ -314,15 +318,32 @@ def target_photometry(context, target, dataproduct=None):
     # plot photometry
     fig = plot_lightcurves(photometry)
 
-    # add epochs with spectra
-    try:
-        _, specs = load_spectra(target)
-        for spec in specs:
+    # Spectrum observation dates do not require reading the spectrum files.
+    for spec in TidesSpec.objects.filter(tides=target, obs_date__isnull=False):
+        try:
             mjd = Time(spec.obs_date, scale="utc").mjd
             fig.add_vline(mjd, line_width=2, line_dash="dot", line_color="black",
                                 annotation_text="s", annotation_position="top left")
-    except Exception as exc:
-        print(exc)
+        except Exception as exc:
+            warnings.warn(f"Unable to plot spectrum date: {exc}", UserWarning)
+
+    events = getattr(target, 'photometry_events', None) or {}
+    markers = (
+        ('first_detection_mjd', 'First detection', '#1f77b4', True),
+        ('first_selection_at', 'TiDES selection', '#2ca02c', False),
+        ('first_4most_post_at', 'First 4MOST POST attempt', '#d62728', False),
+    )
+    for key, label, colour, is_mjd in markers:
+        value = events.get(key)
+        if value is None:
+            continue
+        try:
+            mjd = float(value) if is_mjd else Time(datetime.fromisoformat(value), scale='utc').mjd
+            if np.isfinite(mjd):
+                fig.add_vline(mjd, line_width=2, line_dash='dash', line_color=colour,
+                              annotation_text=label, annotation_position='top left')
+        except (ValueError, TypeError, OverflowError) as exc:
+            warnings.warn(f"Unable to plot {label} date: {exc}", UserWarning)
 
     return {
         'target': target,

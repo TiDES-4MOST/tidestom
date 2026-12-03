@@ -3,9 +3,11 @@ from django.conf import settings
 from django.db.models import Count
 from custom_code.models import PipelineClassificationGlobal, HumanClassification, PipelineClassificationSnid, PipelineClassificationSuperfit
 from myplots.templatetags.utils import find_target_name
-import warnings
+from urllib.parse import quote
+import logging
 
 register = template.Library()
+logger = logging.getLogger(__name__)
 
 @register.inclusion_tag('custom_code/partials/target_data.html')
 def tides_target_data(target):
@@ -25,6 +27,8 @@ def tides_target_data(target):
         'human_tidesclass',
         'human_tidesclass_other',
         'human_tidesclass_subclass',
+        'survey_identifiers',
+        'photometry_events',
     }
 
     extra_fields_spec = getattr(settings, 'EXTRA_FIELDS', []) or []
@@ -41,28 +45,36 @@ def tides_target_data(target):
             val = getattr(target, name, '')
         extras[name] = val
 
-    # add Lasair links
-    try:
-        ztfname = find_target_name(target.ra, target.dec, "ztf")
-    except Exception as e:
-        warnings.warn(f"{e}")
-        ztfname = None
-    try:
-        lsstname = find_target_name(target.ra, target.dec, "lsst")
-    except Exception as e:
-        warnings.warn(f"{e}")
-        lsstname = None
-    if ztfname is not None:
-        ztflink = "https://lasair-ztf.lsst.ac.uk/objects/" + ztfname
-    else:
-        ztflink = ''
-    if lsstname is not None:
-        lsstlink = "https://lasair.lsst.ac.uk/objects/" + lsstname
-    else:
-        lsstlink = ''
+    survey_identifiers = {
+        str(survey): str(identifier)
+        for survey, identifier in (target.survey_identifiers or {}).items()
+        if identifier is not None and str(identifier).strip()
+    }
+    fallback_surveys = set()
+    for survey in ('ZTF', 'LSST'):
+        if not any(name.upper() == survey for name in survey_identifiers):
+            try:
+                identifier = find_target_name(target.ra, target.dec, survey.lower())
+                if identifier is not None and str(identifier).strip():
+                    survey_identifiers[survey] = str(identifier)
+                    fallback_surveys.add(survey)
+            except Exception:
+                logger.warning("Lasair %s cone search failed for target %s", survey, target.pk, exc_info=True)
+    link_roots = {
+        'ZTF': 'https://lasair-ztf.lsst.ac.uk/objects/',
+        'LSST': 'https://lasair.lsst.ac.uk/objects/',
+    }
+    surveys = []
+    for survey, identifier in sorted(survey_identifiers.items()):
+        root = link_roots.get(survey.upper())
+        surveys.append({
+            'name': survey,
+            'identifier': identifier,
+            'url': root + quote(str(identifier), safe='') if root else None,
+            'cone_search': survey in fallback_surveys,
+        })
     return {'target': target, 'extras': extras,
-            'ztfname': ztfname, 'lsstname': lsstname,
-            'ztflink': ztflink, 'lsstlink': lsstlink,
+            'surveys': surveys,
             }
 
 @register.inclusion_tag('custom_code/partials/target_classifications.html')

@@ -15,7 +15,7 @@ lasair_lsst_url = BROKERS['LASAIR']['lsst_url']
 ##########
 # Lasair #
 ##########
-def fetch_target_lasair(ra: float, dec: float, survey: str) -> pd.DataFrame:
+def fetch_target_lasair(ra: float, dec: float, survey: str, target_name: str | None = None) -> pd.DataFrame:
     """
     Fetches the light curve of a target from the Lasair broker.
     
@@ -24,6 +24,7 @@ def fetch_target_lasair(ra: float, dec: float, survey: str) -> pd.DataFrame:
     ra: Right ascension in degrees.
     dec: Declination in degrees.
     survey: Either "ztf" or "lsst".
+    target_name: Stored survey-native ID, or None to use a cone search.
     
     Returns
     -------
@@ -35,8 +36,9 @@ def fetch_target_lasair(ra: float, dec: float, survey: str) -> pd.DataFrame:
     else:
         url, token = lasair_lsst_url, lasair_lsst_token
         
-    # get name of target
-    target_name = find_target_name(ra, dec, survey)
+    # Prefer the stored ID; only use a cone search if it is missing.
+    if target_name is None or not str(target_name).strip():
+        target_name = find_target_name(ra, dec, survey)
     if target_name is None:
         return None
         
