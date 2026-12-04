@@ -2,10 +2,17 @@ from typing import Required
 from django import forms
 from django.db import DatabaseError
 from django.conf import settings
-from .models import TidesClass, TidesClassSubClass, TidesTarget
+from .models import TidesClass, TidesClassSubClass, TidesTarget, TidesSpec
 import os
 
+class SpectrumChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, spectrum):
+        date = spectrum.obs_date.strftime('%Y-%m-%d %H:%M') if spectrum.obs_date else 'Unknown date'
+        return f'{spectrum.tides_specid} — {date}'
+
+
 class TidesTargetForm(forms.Form):
+    spectrum = SpectrumChoiceField(label='Spectrum', queryset=TidesSpec.objects.none())
     tidesclass = forms.ChoiceField(label='TiDES Classification')
     tidesclass_other = forms.CharField(
         label='TiDES Classification (Other)',
@@ -21,7 +28,10 @@ class TidesTargetForm(forms.Form):
     phase = forms.FloatField(required=False, label="Phase (days)")
 
     def __init__(self, *args, **kwargs):
+        target = kwargs.pop('target', None)
         super().__init__(*args, **kwargs)
+        if target is not None:
+            self.fields['spectrum'].queryset = TidesSpec.objects.filter(tides=target).order_by('-obs_date', '-tides_specid')
 
         # Populate main class choices from DB; fallback to static choices on the model if DB is empty
         try:

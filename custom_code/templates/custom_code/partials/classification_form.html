@@ -1,32 +1,34 @@
 <h4>Submit Classification</h4>
 <form method="post" action="{% url 'submit_classification' target.id %}">
   {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="mb-2">
+    {{ form.spectrum.label_tag }} {{ form.spectrum }}
+    {{ form.spectrum.errors }}
+  </div>
   {{ form.tidesclass.label_tag }} {{ form.tidesclass }}
+  {{ form.tidesclass.errors }}
   <div id="tidesclass_other_field" style="display: none;">
     {{ form.tidesclass_other.label_tag }} {{ form.tidesclass_other }}
   </div>
   {{ form.tidesclass_subclass.label_tag }} {{ form.tidesclass_subclass }}
+  {{ form.tidesclass_other.errors }} {{ form.tidesclass_subclass.errors }}
 
   <div class="mb-2">
-    <label for="id_redshift_sn">Redshift (SN)</label>
-    <input type="number" step="0.0001" min="-0.0001" id="id_redshift_sn" name="sn_z"
-           value="{{ target.auto_tidesclass_z|default_if_none:0 }}">
+    {{ form.sn_z.label_tag }} {{ form.sn_z }} {{ form.sn_z.errors }}
   </div>
 
   <div class="mb-2">
-    <label for="id_redshift_host">Redshift (Host)</label>
-    <input type="number" step="0.0001" min="-0.0001" id="id_redshift_host" name="host_z"
-           value="{{ target.auto_tidesclass_z|default_if_none:0 }}">
+    {{ form.host_z.label_tag }} {{ form.host_z }} {{ form.host_z.errors }}
   </div>
 
   <div class="mb-2">
-    <label for="id_phase">Phase (days)</label>
-    <input type="number" step="0.1" id="id_phase" name="phase"
-           value="{{ target.auto_tidesclass_phase|default_if_none:'' }}">
+    {{ form.phase.label_tag }} {{ form.phase }} {{ form.phase.errors }}
   </div>
 
-  <button type="submit" class="btn btn-primary">Submit</button>
+  <button type="submit" id="submit-classification" class="btn btn-primary" {% if not form.spectrum.field.queryset.exists %}disabled{% endif %}>Submit</button>
 </form>
+{{ own_classifications|json_script:"own-classifications" }}
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -34,13 +36,22 @@
     const tidesclassOtherField = document.getElementById('tidesclass_other_field');
 	const tidesclassOtherFieldInput = document.getElementById('id_tidesclass_other');
     const tidesclassSubclassField = document.getElementById('id_tidesclass_subclass');
+    const spectrumField = document.getElementById('id_spectrum');
+    const submitButton = document.getElementById('submit-classification');
+    const classifications = JSON.parse(document.getElementById('own-classifications').textContent);
+    const snZ = document.getElementById('id_sn_z');
+    const hostZ = document.getElementById('id_host_z');
+    const phase = document.getElementById('id_phase');
+    const defaults = {sn_z: snZ.value, host_z: hostZ.value, phase: phase.value};
+    let subclassRequest = 0;
 
     function toggleTidesclassOtherField() {
       tidesclassOtherField.style.display = (tidesclassField.value === 'Other') ? 'block' : 'none';
 	  tidesclassOtherFieldInput.required = (tidesclassField.value === 'Other') ? 'required': '';
     }
 
-    function loadSubClassOptions() {
+    function loadSubClassOptions(selectedSubclass = '') {
+      const requestId = ++subclassRequest;
       const mainClass = tidesclassField.value || '';
       if (!mainClass) {
         tidesclassSubclassField.innerHTML = '<option value="">---------</option>';
@@ -52,11 +63,13 @@
       fetch(url)
         .then(resp => { if (!resp.ok) throw new Error(`HTTP ${resp.status}`); return resp.json(); })
         .then(data => {
+          if (requestId !== subclassRequest) return;
           tidesclassSubclassField.innerHTML = '<option value="">---------</option>';
           data.forEach(subclass => {
             const opt = document.createElement('option');
             opt.value = subclass.id ?? subclass.sub_class ?? '';
             opt.text = subclass.sub_class ?? subclass.text ?? String(subclass);
+            if (String(opt.value) === String(selectedSubclass) || opt.text === selectedSubclass) opt.selected = true;
             tidesclassSubclassField.add(opt);
           });
         })
@@ -67,7 +80,19 @@
       toggleTidesclassOtherField();
       loadSubClassOptions();
     });
+    spectrumField.addEventListener('change', function() {
+      const existing = classifications[spectrumField.value];
+      submitButton.textContent = existing ? 'Update' : 'Submit';
+      tidesclassField.value = existing?.tidesclass || '';
+      tidesclassOtherFieldInput.value = existing?.other || '';
+      snZ.value = existing ? (existing.sn_z ?? '') : defaults.sn_z;
+      hostZ.value = existing ? (existing.host_z ?? '') : defaults.host_z;
+      phase.value = existing ? (existing.phase ?? '') : defaults.phase;
+      toggleTidesclassOtherField();
+      loadSubClassOptions(existing?.subclass || '');
+    });
     toggleTidesclassOtherField();
-    loadSubClassOptions();
+    submitButton.textContent = classifications[spectrumField.value] ? 'Update' : 'Submit';
+    loadSubClassOptions(tidesclassSubclassField.value);
   });
 </script>
