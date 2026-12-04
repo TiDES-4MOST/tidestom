@@ -298,6 +298,10 @@ class HumanClassification(models.Model):
         User, null=True, blank=True, on_delete=models.SET_NULL, db_column='person_id'
     )
     obs_id = models.IntegerField(null=True, blank=True)
+    spectrum = models.ForeignKey(
+        'TidesSpec', null=True, blank=True, on_delete=models.SET_NULL,
+        db_column='tides_specid', related_name='human_classifications',
+    )
     sn_type = models.CharField(max_length=50)
     sn_z = models.FloatField(null=True, blank=True)
     phase = models.FloatField(null=True, blank=True)  

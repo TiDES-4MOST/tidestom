@@ -2,7 +2,7 @@ from django.views.generic.detail import DetailView
 from django_filters.views import FilterView
 from django.utils import timezone
 from django.views.generic.edit import FormView
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from tom_targets.models import Target
 from tom_dataproducts.models import DataProduct
 from datetime import timedelta
@@ -40,8 +40,6 @@ from custom_code.services import (
     mark_released,
     unmark_released,
 )
-from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import csrf_exempt
 from django.views import View   # <-- IMPORTANT
 
 logger = logging.getLogger(__name__)
@@ -279,10 +277,15 @@ class MyTargetDetailView(DetailView):
         return context
 
 
-@method_decorator(csrf_exempt, name='dispatch')  # temporarily to rule out CSRF
-class SubmitClassificationView(FormView):
+class SubmitClassificationView(LoginRequiredMixin, FormView):
     form_class = TidesTargetForm
     template_name = 'target_detail.html'
+    http_method_names = ['post']
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['target'] = get_object_or_404(TidesTarget, pk=self.kwargs['target_id'])
+        return kwargs
 
     def get_form(self):
         form = super().get_form()
@@ -317,7 +320,11 @@ class SubmitClassificationView(FormView):
 
     def form_invalid(self, form):
         logger.warning(f"[form_invalid] errors={form.errors}")
-        return super().form_invalid(form)
+        detail = MyTargetDetailView()
+        detail.setup(self.request, pk=self.kwargs['target_id'])
+        detail.object = detail.get_object()
+        context = detail.get_context_data(classification_bound_form=form)
+        return render(self.request, self.template_name, context, status=400)
 
     def get_success_url(self):
         return reverse('target_detail', kwargs={'pk': self.kwargs['target_id']})
@@ -340,13 +347,7 @@ class SubmitClassificationView(FormView):
         logger.info(f"SubmitClassificationView cleaned_data: {form.cleaned_data}")
 
 
-        # Detect FK field names dynamically
-        hc_fields = {f.name for f in HumanClassification._meta.get_fields()}
-        fk_name = 'tides_id' if 'tides_id' in hc_fields else 'tides'
-        user_field = 'user' if 'user' in hc_fields else ('person' if 'person' in hc_fields else None)
-
-        create_kwargs = {
-            fk_name: target,
+        defaults = {
             'sn_type': form.cleaned_data['tidesclass'],
             'sn_subtype': sn_subtype,
             'sn_z': form.cleaned_data.get('sn_z'),
@@ -355,26 +356,18 @@ class SubmitClassificationView(FormView):
             'comments': form.cleaned_data.get('tidesclass_other') or '',
             'created': now(),
         }
-        if user_field:
-            create_kwargs[user_field] = self.request.user
-
-        # Log what we will insert
-        safe_kwargs = {**create_kwargs}
-        safe_kwargs[fk_name] = getattr(target, 'pk', target)  # avoid logging full model
-        if user_field in safe_kwargs:
-            safe_kwargs[user_field] = getattr(self.request.user, 'pk', self.request.user)
-        logger.info(f"HumanClassification.create kwargs: {safe_kwargs}")
-
-        # Perform insert with detailed error logging
         try:
-            before_count = HumanClassification.objects.filter(**{fk_name: target}).count()
-            obj = HumanClassification.objects.create(**create_kwargs)
-            after_count = HumanClassification.objects.filter(**{fk_name: target}).count()
-            logger.info(f"HumanClassification saved id={obj.pk} for target={target.pk} (count {before_count} -> {after_count})")
+            obj, created = HumanClassification.objects.update_or_create(
+                tides_id=target, user=self.request.user, spectrum=form.cleaned_data['spectrum'],
+                defaults=defaults,
+            )
+            logger.info("HumanClassification %s id=%s target=%s spectrum=%s",
+                        'created' if created else 'updated', obj.pk, target.pk,
+                        form.cleaned_data['spectrum'].pk)
         except Exception as e:
             logger.exception(f"Failed to save HumanClassification for target={target.pk}: {e}")
-            # Optionally, re-raise or add a message; for now redirect to detail with failure logged.
-            return redirect(self.get_success_url())
+            form.add_error(None, 'Unable to save the classification. Please try again.')
+            return self.form_invalid(form)
 
         return redirect(self.get_success_url())
 

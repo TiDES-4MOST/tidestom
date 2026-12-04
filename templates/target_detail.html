@@ -1215,6 +1215,7 @@ function getCookie(name) {
           {% for submission in human_classifications %}
             <strong>{{ submission.user.username }}</strong> submitted
             <strong>{{ submission.sn_type }}</strong>
+            {% if submission.spectrum_id %}(Spectrum: {{ submission.spectrum_id }}){% else %}(Spectrum unspecified){% endif %}
             {% if submission.sn_subtype %}(Subclass: {{ submission.sn_subtype }}){% endif %}
             {% if submission.sn_z %}(z: {{ submission.sn_z|floatformat:4 }}){% endif %}
             {% if submission.host_z %}(host z: {{ submission.host_z|floatformat:4 }}){% endif %}
