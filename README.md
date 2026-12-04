@@ -53,6 +53,14 @@ To build and deploy the TiDES TOM follow these steps:
    docker compose -f docker-compose-local.yml up --build -d
    ```
    It is very important that you build using the -local file version, the other files are for deployment building or for intgration and deployment tests. 
+
+   The local startup loads the first 10 observed entries from the mock catalogue.
+   It also generates clearly labelled synthetic ZTF/LSST identifiers, event dates
+   and a mock light curve for these entries; the mock IDs do not link to Lasair.
+   On an existing database this does not remove previously loaded targets. The
+   database must have the `survey_identifiers` and `photometry_events` columns
+   from the corresponding `tides-db-scripts` patches before starting the web
+   service.
    
    **If you are switching branches or already have a local container from another branch:**
    You may need to reset the local database volume so migrations can run cleanly.

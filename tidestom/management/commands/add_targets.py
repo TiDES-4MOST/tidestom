@@ -13,6 +13,10 @@ class Command(BaseCommand):
     # Georgios.
     help = 'Add new targets from a distant directory'
 
+    def add_arguments(self, parser):
+        parser.add_argument('--limit', type=int, default=10,
+                            help='Maximum observed mock targets to load (default: 10).')
+
     def handle(self, *args, **kwargs):
         # directory = os.environ['TARGET_DB']
         target_csv_path = os.path.join(settings.TEST_DIR, "mock_DB.csv")
@@ -25,6 +29,11 @@ class Command(BaseCommand):
             )
             return
         dbdf = pd.read_csv(target_csv_path, index_col=0)
+        limit = kwargs['limit']
+        if limit < 1:
+            self.stdout.write(self.style.ERROR('The target limit must be at least 1.'))
+            return
+        loaded = 0
         for index, row in dbdf.iterrows():
             name = index
 
@@ -63,6 +72,9 @@ class Command(BaseCommand):
                         [target.id],
                     )
                 self.stdout.write(f'Ensured tides_cand row for target id={target.id}')
+                loaded += 1
+                if loaded >= limit:
+                    break
             else:
                 self.stdout.write(
                     self.style.WARNING(

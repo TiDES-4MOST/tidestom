@@ -55,8 +55,8 @@ services:
     command: >
       sh -c "
         python manage.py populate_tidesclasses && \
-        python manage.py add_targets && \
-        python manage.py add_spectra_to_db --mock &&\
+        python manage.py add_targets --limit 10 && \
+        python manage.py add_spectra_to_db --mock --limit 10 &&\
         exec gunicorn tidestom.wsgi:application --bind 0.0.0.0:8000 --workers 4 --worker-class gevent --log-level debug --capture-output --enable-stdio-inheritance
         "
     cpus: 2

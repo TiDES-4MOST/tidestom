@@ -37,6 +37,10 @@ class Command(BaseCommand):
             '--mock', action='store_true', 
             help=('Add spectra from mock database')
         )
+        parser.add_argument(
+            '--limit', type=int, default=10,
+            help='Maximum observed mock targets to process (default: 10).'
+        )
 
         parser.add_argument(
             '--pipeline', action='store_true',
@@ -50,7 +54,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         if kwargs['mock']:
-            self.add_spectra_from_mock_db()
+            self.add_spectra_from_mock_db(kwargs['limit'])
 
         elif kwargs['pipeline']:
             pipeline_results_path = kwargs['pipeline_results']
@@ -205,7 +209,10 @@ class Command(BaseCommand):
 
     # ---------------- main loaders ----------------
 
-    def add_spectra_from_mock_db(self):
+    def add_spectra_from_mock_db(self, limit=10):
+        if limit < 1:
+            self.stdout.write(self.style.ERROR('The target limit must be at least 1.'))
+            return
         target_csv_path = os.path.join(settings.TEST_DIR, "mock_DB.csv")
         if not os.path.exists(target_csv_path):
             print(f"ERROR: Target CSV file not found at {target_csv_path}")
@@ -213,7 +220,8 @@ class Command(BaseCommand):
 
 
         dbdf = pd.read_csv(target_csv_path, index_col=0)
-        targets = Target.objects.all()
+        mock_names = [str(name) for name, row in dbdf.iterrows() if row['OBS_STATUS_4MOST']][:limit]
+        targets = Target.objects.filter(name__in=mock_names)
         for target in targets:
             spectrum_file_path = os.path.join(settings.TEST_DIR, f'sims/l1_obs_joined_{target.name}.fits')
 
@@ -225,6 +233,22 @@ class Command(BaseCommand):
                 tides_specid = self._ensure_tides_spec(target, spectrum_file_path)
                 if tides_specid is None:
                     tides_specid = self._compute_tides_specid(target.id, Path(spectrum_file_path))
+                # Synthetic metadata is local-only and anchored to the spectrum date.
+                if settings.LOCAL_MODE:
+                    spec = TidesSpec.objects.filter(tides=target, tides_specid=tides_specid).first()
+                    observation = spec.obs_date if spec and spec.obs_date else now()
+                    detection = observation - timedelta(days=10)
+                    Target.objects.filter(pk=target.pk).update(
+                        survey_identifiers={
+                            'ZTF': f'MOCK_ZTF_{target.name}',
+                            'LSST': f'MOCK_LSST_{target.name}',
+                        },
+                        photometry_events={
+                            'first_detection_mjd': float(Time(detection).mjd),
+                            'first_selection_at': (detection + timedelta(days=2)).isoformat(),
+                            'first_4most_post_at': (detection + timedelta(days=3)).isoformat(),
+                        },
+                    )
                 # assign specid to any pre-existing pipeline rows for this target
                 self._assign_specid_to_all_pipelines(target, tides_specid)
 

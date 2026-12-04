@@ -66,7 +66,7 @@ def tides_target_data(target):
     }
     surveys = []
     for survey, identifier in sorted(survey_identifiers.items()):
-        root = link_roots.get(survey.upper())
+        root = None if settings.LOCAL_MODE and identifier.startswith('MOCK_') else link_roots.get(survey.upper())
         surveys.append({
             'name': survey,
             'identifier': identifier,

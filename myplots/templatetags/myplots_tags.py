@@ -5,6 +5,7 @@ import plotly.graph_objs as go
 from datetime import datetime
 from astropy.time import Time
 from django import template
+from django.conf import settings
 import glob
 import numpy as np
 import os
@@ -286,7 +287,20 @@ def target_photometry(context, target, dataproduct=None):
               }
     photometry_list = []
     survey_identifiers = getattr(target, 'survey_identifiers', None) or {}
+    mock_id = str(survey_identifiers.get('ZTF', ''))
+    mock_detection = (getattr(target, 'photometry_events', None) or {}).get('first_detection_mjd')
+    if settings.LOCAL_MODE and mock_id.startswith('MOCK_ZTF_') and mock_detection is not None:
+        detection = float(mock_detection)
+        photometry_list.append(pd.DataFrame({
+            'filter': ['ztf_g'] * 5,
+            'mjd': [detection + day for day in (0, 3, 6, 9, 12)],
+            'mag': [21.0, 20.3, 19.8, 20.0, 20.6],
+            'mag_err': [0.1] * 5,
+            'upper_mag': [np.nan] * 5,
+        }))
     for survey, token in tokens.items():
+        if settings.LOCAL_MODE and mock_id.startswith('MOCK_ZTF_'):
+            continue
         # check if the Lasair's API key is set
         if token is None or token == "":
             warnings.warn(f"Warning: Lasair API key for {survey.upper()} not set!", UserWarning)
@@ -317,6 +331,8 @@ def target_photometry(context, target, dataproduct=None):
 
     # plot photometry
     fig = plot_lightcurves(photometry)
+    if settings.LOCAL_MODE and mock_id.startswith('MOCK_ZTF_'):
+        fig.update_layout(title='Synthetic mock photometry')
 
     # Spectrum observation dates do not require reading the spectrum files.
     for spec in TidesSpec.objects.filter(tides=target, obs_date__isnull=False):
