@@ -298,6 +298,10 @@ class HumanClassification(models.Model):
         User, null=True, blank=True, on_delete=models.SET_NULL, db_column='person_id'
     )
     obs_id = models.IntegerField(null=True, blank=True)
+    spectrum = models.ForeignKey(
+        'TidesSpec', null=True, blank=True, on_delete=models.SET_NULL,
+        db_column='tides_specid', related_name='human_classifications',
+    )
     sn_type = models.CharField(max_length=50)
     sn_z = models.FloatField(null=True, blank=True)
     phase = models.FloatField(null=True, blank=True)  
@@ -346,6 +350,7 @@ class PipelineClassificationGlobal(models.Model):
     phase = models.FloatField(null=True, blank=True)
     z = models.FloatField(null=True, blank=True)
     zerr = models.FloatField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
     class Meta:
         managed = False
         db_table = 'pipeline_classification_global'
@@ -369,6 +374,7 @@ class PipelineClassificationSuperfit(models.Model):
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
     z = models.FloatField(null=True, blank=False)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
@@ -393,6 +399,7 @@ class PipelineClassificationSnid(models.Model):
     z = models.FloatField(null=True, blank=True)
     zerr = models.FloatField(null=True, blank=True)
     results_file = models.TextField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
     class Meta:
         managed = False
         db_table = 'pipeline_classification_snid'
@@ -413,6 +420,7 @@ class PipelineClassificationDash(models.Model):
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
     z = models.FloatField(null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
@@ -433,6 +441,7 @@ class PipelineClassificationEd(models.Model):
     sn_type = models.CharField(max_length=50, null=True, blank=True)
     probability = models.FloatField(null=True, blank=True)
     version = models.CharField(max_length=20, null=True, blank=True)
+    created = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False

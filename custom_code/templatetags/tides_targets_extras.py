@@ -1,7 +1,7 @@
 from django import template
 from django.conf import settings
 from django.db.models import Count
-from custom_code.models import PipelineClassificationGlobal, HumanClassification, PipelineClassificationSnid
+from custom_code.models import PipelineClassificationGlobal, HumanClassification, PipelineClassificationSnid, PipelineClassificationSuperfit
 from myplots.templatetags.utils import find_target_name
 import warnings
 
@@ -76,6 +76,11 @@ def target_classifications(target):
         tides_id=tides_pk
     ).order_by('-probability')
 
+    # NGSF classifications are stored in the Superfit table.
+    ngsf_classifications = PipelineClassificationSuperfit.objects.filter(
+        tides_id=tides_pk
+    ).order_by('-probability')
+
     # Also query SNID classifications
     snid_classifications = PipelineClassificationSnid.objects.filter(
         tides_id=tides_pk
@@ -127,6 +132,7 @@ def target_classifications(target):
     return {
         'target': target,
         'auto_classifications': auto_classifications,
+        'ngsf_classifications': ngsf_classifications,
         'snid_classifications': snid_classifications,
         'human_classifications': human_qs,
         'aggregated_pipeline_class': aggregated_pipeline,

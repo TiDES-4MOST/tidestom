@@ -34,7 +34,6 @@
       <th>Source</th>
       <th>TiDES Class</th>
       <th>TiDES Subclass</th>
-      <th>Raw type</th>
       <th>Prob</th>
       <th>z</th>
       <th>Released</th>
@@ -56,13 +55,12 @@
         </td>
         <td>{% if pc.tidesclass %}{{ pc.tidesclass.name }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
         <td>{% if pc.tidesclass_subclass %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-        <td>{{ pc.sn_type|default:"—" }}</td>
         <td>{{ pc.probability|floatformat:3|default:"—" }}</td>
         <td>{{ pc.z|floatformat:4|default:"—" }}</td>
         <td>{{ pc.released_at|date:"Y-m-d" }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="9"><i>No released classifications yet.</i></td></tr>
+      <tr><td colspan="8"><i>No released classifications yet.</i></td></tr>
     {% endfor %}
   </tbody>
 </table>
