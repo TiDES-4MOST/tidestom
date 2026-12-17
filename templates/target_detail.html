@@ -1137,7 +1137,7 @@ function getCookie(name) {
 
       {% for item in pipeline_classifications %}
         <div class="pclass-detail" id="pclass-{{ item.specid }}" style="display: none;">
-          <u><strong>Global:</strong></u>
+          <u><strong>Auto:</strong></u>
           {% if item.global %}
             <br><strong>Class:</strong> {{ item.global.sn_type|default:"—" }}
             {% if item.global.phase %}<br><strong>Phase:</strong> {{ item.global.phase|floatformat:1 }} d{% endif %}
