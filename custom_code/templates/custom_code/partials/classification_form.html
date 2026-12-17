@@ -27,9 +27,11 @@
   </div>
 
   <button type="submit" id="submit-classification" class="btn btn-primary" {% if not form.spectrum.field.queryset.exists %}disabled{% endif %}>Submit</button>
+  <small id="z-mismatch-warning" class="text-danger mt-1" style="display: none;"></small>
 </form>
 {{ own_classifications|json_script:"own-classifications" }}
 {{ auto_defaults|json_script:"auto-defaults" }}
+{{ form_is_bound|json_script:"form-is-bound" }}
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -42,7 +44,7 @@
     const classifications = JSON.parse(document.getElementById('own-classifications').textContent);
     // Pre-fill values per spectrum, from the pipeline NGSF fit
     const autoDefaults = JSON.parse(document.getElementById('auto-defaults').textContent);
-    const formIsBound = {{ form_is_bound|yesno:"true,false" }};
+    const formIsBound = JSON.parse(document.getElementById('form-is-bound').textContent);
     const snZ = document.getElementById('id_sn_z');
     const hostZ = document.getElementById('id_host_z');
     const phase = document.getElementById('id_phase');
@@ -97,9 +99,50 @@
       phase.value = (existing ? existing.phase : auto.phase) ?? '';
       toggleTidesclassOtherField();
       loadSubClassOptions(existing?.subclass || '');
+      checkRedshiftMismatch();
     }
 
     spectrumField.addEventListener('change', applySpectrum);
+
+    // Warn (without blocking or linking anything) when the redshift being
+    // submitted differs from the one the spectrum plot is displayed at.
+    const zWarning = document.getElementById('z-mismatch-warning');
+    const plotZSlider = document.getElementById('redshiftSlider');
+    const plotZInput = document.getElementById('redshiftInput');
+    const Z_TOLERANCE = 0.0005;  // half the slider step (0.001)
+
+    function checkRedshiftMismatch() {
+      if (!plotZSlider || !zWarning) return;
+      const plotZ = Number(plotZSlider.value);
+      const submitted = [['SN', snZ.value], ['host', hostZ.value]]
+        .filter(([, v]) => v !== '' && isFinite(Number(v)))
+        .map(([label, v]) => [label, Number(v)]);
+      const mismatch = isFinite(plotZ) && submitted.length > 0 &&
+        submitted.every(([, z]) => Math.abs(z - plotZ) > Z_TOLERANCE);
+      if (mismatch) {
+        const values = submitted.map(([label, z]) => `${label} z = ${z.toFixed(4)}`).join(', ');
+        const msg = `⚠ Plot is displayed at z = ${plotZ.toFixed(3)}, but you are submitting ${values}.`;
+        zWarning.textContent = msg;
+        zWarning.style.display = 'block';
+        submitButton.title = msg;
+      } else {
+        zWarning.textContent = '';
+        zWarning.style.display = 'none';
+        submitButton.removeAttribute('title');
+      }
+    }
+
+    [snZ, hostZ].forEach(el => el.addEventListener('input', checkRedshiftMismatch));
+    [plotZSlider, plotZInput].forEach(el => {
+      if (!el) return;
+      el.addEventListener('input', checkRedshiftMismatch);
+      el.addEventListener('change', checkRedshiftMismatch);
+    });
+    // The plot's Reset button sets the slider from code (no input event),
+    // so also re-check on hover/focus of the submit button.
+    document.getElementById('resetRedshift')?.addEventListener('click', () => setTimeout(checkRedshiftMismatch, 0));
+    submitButton.addEventListener('mouseenter', checkRedshiftMismatch);
+    submitButton.addEventListener('focus', checkRedshiftMismatch);
     if (formIsBound) {
       // Re-displayed after a validation error: keep what the user entered
       toggleTidesclassOtherField();
@@ -108,5 +151,6 @@
     } else {
       applySpectrum();
     }
+    checkRedshiftMismatch();
   });
 </script>
