@@ -50,3 +50,32 @@ def divide(value, arg):
 	except (ValueError, ZeroDivisionError, TypeError):
 		return None
 
+
+@register.filter
+def human_redshift(classification):
+	"""
+	Format a human classification's redshift with its source.
+
+	  only SN z               -> '0.0510 (SN)'
+	  only host z             -> '0.0500 (host)'
+	  SN z == host z (4 d.p.) -> '0.0500 (SN=host)'
+	  SN z != host z          -> '0.0510 (SN), 0.0500 (host)'
+	  neither                 -> 'None'
+
+	Accepts a model instance or a dict with 'sn_z' / 'host_z'.
+	"""
+	if classification is None:
+		return 'None'
+	get = classification.get if isinstance(classification, dict) else (
+		lambda k: getattr(classification, k, None))
+	sn_z, host_z = get('sn_z'), get('host_z')
+	fmt = lambda z: f"{float(z):.4f}"
+	if sn_z is None and host_z is None:
+		return 'None'
+	if host_z is None:
+		return f"{fmt(sn_z)} (SN)"
+	if sn_z is None:
+		return f"{fmt(host_z)} (host)"
+	if fmt(sn_z) == fmt(host_z):
+		return f"{fmt(host_z)} (SN=host)"
+	return f"{fmt(sn_z)} (SN), {fmt(host_z)} (host)"
