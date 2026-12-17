@@ -80,6 +80,23 @@ def get_ready_tag():
     return tag
 
 
+HOST_Z_TAG = 'host z'
+
+
+def get_host_z_tag():
+    """Get or create the clickable 'host z' tag (redshift fixed to host lines)."""
+    tag, _ = Tag.objects.get_or_create(
+        name=HOST_Z_TAG,
+        defaults={
+            'description': 'Redshift is measured from host-galaxy lines',
+            'is_system': False,
+            'is_clickable': True,
+            'is_active': True,
+        }
+    )
+    return tag
+
+
 def staged_queryset():
     """All targets that are pending release (needs-review or ready, but not released)."""
     needs_review_tag = get_needs_review_tag()

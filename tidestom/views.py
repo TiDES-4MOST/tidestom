@@ -39,6 +39,7 @@ from custom_code.services import (
     unreleased_queryset,   # make sure these exist in services.py
     mark_released,
     unmark_released,
+    get_host_z_tag,
 )
 from django.views import View   # <-- IMPORTANT
 
@@ -368,6 +369,21 @@ class SubmitClassificationView(LoginRequiredMixin, FormView):
             logger.exception(f"Failed to save HumanClassification for target={target.pk}: {e}")
             form.add_error(None, 'Unable to save the classification. Please try again.')
             return self.form_invalid(form)
+
+        # A host redshift in a manual submission means the redshift comes from
+        # host lines: switch on the 'host z' tag. A blank field never removes
+        # it, since the tag may have been set by hand or by another classifier.
+        if form.cleaned_data.get('host_z') is not None:
+            try:
+                tt, tag_created = TargetTag.objects.get_or_create(
+                    tides=target, tag=get_host_z_tag(),
+                    defaults={'user': self.request.user},
+                )
+                if tag_created:
+                    logger.info("Tag 'host z' added to target %s by %s (host_z submitted)",
+                                target.pk, self.request.user)
+            except Exception as e:
+                logger.exception(f"Failed to add 'host z' tag to target={target.pk}: {e}")
 
         return redirect(self.get_success_url())
 
