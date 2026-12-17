@@ -156,10 +156,20 @@ class MyTargetDetailView(DetailView):
                 .order_by('-count')
                 .first()
             )
+            # Redshift shown with the summary: from the most recent submission
+            # of the most common class that gave a redshift
+            representative = (
+                submissions.filter(sn_type=aggregated['sn_type'])
+                .filter(models.Q(sn_z__isnull=False) | models.Q(host_z__isnull=False))
+                .order_by('-created')
+                .first()
+            )
             context['aggregated_human_class'] = {
                 'most_common_class': aggregated['sn_type'],
                 'count': aggregated['count'],
                 'total_submissions': submissions.count(),
+                'sn_z': representative.sn_z if representative else None,
+                'host_z': representative.host_z if representative else None,
             }
         else:
             context['aggregated_human_class'] = None

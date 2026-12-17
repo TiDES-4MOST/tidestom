@@ -948,7 +948,7 @@ function getCookie(name) {
 
       {% tides_target_data object %}
       <!-- TAGS: LEFT COLUMN -->
-      <h3>Tags</h3>
+      <h3>Release Tags</h3>
       <div class="mb-2" id="current-tags">
         {% if object.tags.all %}
           {% for t in object.tags.all %}
@@ -1137,7 +1137,7 @@ function getCookie(name) {
 
       {% for item in pipeline_classifications %}
         <div class="pclass-detail" id="pclass-{{ item.specid }}" style="display: none;">
-          <u><strong>Global:</strong></u>
+          <u><strong>Auto:</strong></u>
           {% if item.global %}
             <br><strong>Class:</strong> {{ item.global.sn_type|default:"—" }}
             {% if item.global.phase %}<br><strong>Phase:</strong> {{ item.global.phase|floatformat:1 }} d{% endif %}
@@ -1198,6 +1198,7 @@ function getCookie(name) {
         <u><strong>Human Classification:</strong></u>
         {% if aggregated_human_class %}
           <br><strong>Most Common:</strong> {{ aggregated_human_class.most_common_class }}
+          <br><strong>Redshift:</strong> {{ aggregated_human_class|human_redshift }}
           <br><strong>Total Submissions:</strong> {{ aggregated_human_class.total_submissions }}
           <br><strong>No. of Most Common:</strong> {{ aggregated_human_class.count }}
           <br><strong>Agreement:</strong>
@@ -1217,8 +1218,7 @@ function getCookie(name) {
             <strong>{{ submission.sn_type }}</strong>
             {% if submission.spectrum_id %}(Spectrum: {{ submission.spectrum_id }}){% else %}(Spectrum unspecified){% endif %}
             {% if submission.sn_subtype %}(Subclass: {{ submission.sn_subtype }}){% endif %}
-            {% if submission.sn_z %}(z: {{ submission.sn_z|floatformat:4 }}){% endif %}
-            {% if submission.host_z %}(host z: {{ submission.host_z|floatformat:4 }}){% endif %}
+            (z: {{ submission|human_redshift }})
             {% if submission.phase %}(phase: {{ submission.phase|floatformat:1 }} d){% endif %}
             {% if submission.comments %}(Comments: {{ submission.comments }}){% endif %}
             on {{ submission.created|date:"Y-m-d H:i" }}<br>
