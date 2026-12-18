@@ -1154,7 +1154,13 @@ function getCookie(name) {
         <div class="pclass-detail" id="pclass-{{ item.specid }}" style="display: none;">
           <u><strong>Auto:</strong></u>
           {% if item.global %}
-            <br><strong>Class:</strong> {{ item.global.sn_type|default:"—" }}
+            <br><strong>Class:</strong>
+            {% if item.global.tidesclass %}
+              {{ item.global.tidesclass.name }}{% if item.global.tidesclass_subclass %} / {{ item.global.tidesclass_subclass.sub_class }}{% endif %}
+              {% if item.global.sn_type and item.global.sn_type != item.global.tidesclass.name %}<small class="text-muted" title="Raw classifier label">({{ item.global.sn_type }})</small>{% endif %}
+            {% else %}
+              {{ item.global.sn_type|default:"—" }}{% if item.global.sn_type %} <small class="text-muted" title="Not mapped to a TiDES class">(unmapped)</small>{% endif %}
+            {% endif %}
             {% if item.global.phase %}<br><strong>Phase:</strong> {{ item.global.phase|floatformat:1 }} d{% endif %}
             {% if item.global.z %}<br><strong>Redshift:</strong> {{ item.global.z|floatformat:3 }}{% endif %}
             {% if item.global.zerr %}±{{ item.global.zerr|floatformat:3 }}{% endif %}
