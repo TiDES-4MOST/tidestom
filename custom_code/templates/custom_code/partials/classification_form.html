@@ -34,6 +34,11 @@
     {{ form.phase.label_tag }} {{ form.phase }} {{ form.phase.errors }}
   </div>
 
+  <div class="mb-2">
+    {{ form.confident.label_tag }} {{ form.confident }} {{ form.confident.errors }}
+    <small class="form-text text-muted">{{ form.confident.help_text }}</small>
+  </div>
+
   <button type="submit" id="submit-classification" class="btn btn-primary" {% if not form.spectrum.field.queryset.exists %}disabled{% endif %}>Submit</button>
   <small id="z-mismatch-warning" class="text-danger mt-1" style="display: none;"></small>
 </form>

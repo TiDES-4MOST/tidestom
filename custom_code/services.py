@@ -83,6 +83,31 @@ def get_ready_tag():
 HOST_Z_TAG = 'host z'
 
 
+HUMAN_OK_TAG = 'human classification ok'
+HUMAN_UNSURE_TAG = 'human classification unsure'
+
+
+def apply_human_confidence(target, confident, user=None):
+    """
+    Set the target's human-confidence tag from the classification form's
+    'Confident?' answer: 'yes' -> 'human classification ok',
+    'no' -> 'human classification unsure'. The two are mutually exclusive, so
+    the other one is removed. Adding the tag fires the review-status signal
+    (ready / needs-review), so call this after the HumanClassification is saved.
+    Returns the name of the tag now set, or None for an unrecognised answer.
+    """
+    if confident == 'yes':
+        name, opposite = HUMAN_OK_TAG, HUMAN_UNSURE_TAG
+    elif confident == 'no':
+        name, opposite = HUMAN_UNSURE_TAG, HUMAN_OK_TAG
+    else:
+        return None
+    tag, _ = Tag.objects.get_or_create(name=name, defaults={'is_active': True})
+    TargetTag.objects.filter(tides=target, tag__name=opposite).delete()
+    TargetTag.objects.get_or_create(tides=target, tag=tag, defaults={'user': user})
+    return name
+
+
 def get_host_z_tag():
     """Get or create the clickable 'host z' tag (redshift fixed to host lines)."""
     tag, _ = Tag.objects.get_or_create(
