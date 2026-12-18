@@ -6,6 +6,14 @@
     {{ form.spectrum.label_tag }} {{ form.spectrum }}
     {{ form.spectrum.errors }}
   </div>
+  <div class="mb-2">
+    <label for="prefill-source">Pre-fill from:</label>
+    <select id="prefill-source" class="form-control form-control-sm" style="max-width: 360px;">
+      {% for key, label in prefill_sources %}
+        <option value="{{ key }}" data-label="{{ label }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
   {{ form.tidesclass.label_tag }} {{ form.tidesclass }}
   {{ form.tidesclass.errors }}
   <div id="tidesclass_other_field" style="display: none;">
@@ -42,8 +50,10 @@
     const spectrumField = document.getElementById('id_spectrum');
     const submitButton = document.getElementById('submit-classification');
     const classifications = JSON.parse(document.getElementById('own-classifications').textContent);
-    // Pre-fill values per spectrum, from the pipeline NGSF fit
+    // Pre-fill values per classifier source, then per spectrum: {ngsf: {specid: {...}}, snid: ..., auto: ...}
     const autoDefaults = JSON.parse(document.getElementById('auto-defaults').textContent);
+    const sourceField = document.getElementById('prefill-source');
+    const SOURCE_KEY = 'tidestom.classificationPrefillSource';
     const formIsBound = JSON.parse(document.getElementById('form-is-bound').textContent);
     const snZ = document.getElementById('id_sn_z');
     const hostZ = document.getElementById('id_host_z');
@@ -86,23 +96,66 @@
       toggleTidesclassOtherField();
       loadSubClassOptions();
     });
+    // Restore the classifier the user last chose to pre-fill from
+    try {
+      const saved = localStorage.getItem(SOURCE_KEY);
+      if (saved && [...sourceField.options].some(o => o.value === saved)) sourceField.value = saved;
+    } catch (e) { /* storage unavailable: keep the default */ }
+
+    function autoValues(source) {
+      return (autoDefaults[source] || {})[spectrumField.value] || fallbackDefaults;
+    }
+
+    // Show each classifier's answer for the selected spectrum in the dropdown
+    function updateSourceLabels() {
+      [...sourceField.options].forEach(opt => {
+        const v = autoValues(opt.value);
+        let summary;
+        if (v.missing) {
+          summary = 'no result';
+        } else {
+          const parts = [v.tidesclass || 'unmapped type'];
+          if (v.sn_z !== null && v.sn_z !== undefined && v.sn_z !== '') parts.push(`z=${Number(v.sn_z).toFixed(3)}`);
+          if (v.phase !== null && v.phase !== undefined && v.phase !== '') parts.push(`phase=${Number(v.phase).toFixed(0)} d`);
+          summary = parts.join(', ') + (v.fallback ? ' (best fit of another spectrum)' : '');
+        }
+        opt.textContent = `${opt.dataset.label} \u2014 ${summary}`;
+      });
+    }
+
+    function fillFrom(values) {
+      tidesclassField.value = values.tidesclass || '';
+      snZ.value = values.sn_z ?? '';
+      hostZ.value = values.host_z ?? '';
+      phase.value = values.phase ?? '';
+    }
+
     // Fill the form for the selected spectrum: the user's own earlier
-    // classification if there is one, otherwise the NGSF auto fit.
+    // classification if there is one, otherwise the chosen classifier's fit.
     function applySpectrum() {
       const existing = classifications[spectrumField.value];
-      const auto = autoDefaults[spectrumField.value] || fallbackDefaults;
+      updateSourceLabels();
       submitButton.textContent = existing ? 'Update' : 'Submit';
-      tidesclassField.value = existing ? (existing.tidesclass || '') : (auto.tidesclass || '');
+      fillFrom(existing || autoValues(sourceField.value));
       tidesclassOtherFieldInput.value = existing?.other || '';
-      snZ.value = (existing ? existing.sn_z : auto.sn_z) ?? '';
-      hostZ.value = (existing ? existing.host_z : auto.host_z) ?? '';
-      phase.value = (existing ? existing.phase : auto.phase) ?? '';
       toggleTidesclassOtherField();
       loadSubClassOptions(existing?.subclass || '');
       checkRedshiftMismatch();
     }
 
+    // Explicitly choosing a classifier refills the form from it, even over
+    // the user's own earlier classification (the button still says Update).
+    function applySource() {
+      try { localStorage.setItem(SOURCE_KEY, sourceField.value); } catch (e) {}
+      fillFrom(autoValues(sourceField.value));
+      tidesclassOtherFieldInput.value = '';
+      toggleTidesclassOtherField();
+      loadSubClassOptions('');
+      checkRedshiftMismatch();
+    }
+
     spectrumField.addEventListener('change', applySpectrum);
+    sourceField.addEventListener('change', applySource);
 
     // Warn (without blocking or linking anything) when the redshift being
     // submitted differs from the one the spectrum plot is displayed at.
@@ -145,6 +198,7 @@
     submitButton.addEventListener('focus', checkRedshiftMismatch);
     if (formIsBound) {
       // Re-displayed after a validation error: keep what the user entered
+      updateSourceLabels();
       toggleTidesclassOtherField();
       submitButton.textContent = classifications[spectrumField.value] ? 'Update' : 'Submit';
       loadSubClassOptions(tidesclassSubclassField.value);
