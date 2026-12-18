@@ -431,6 +431,7 @@ class PublicClassificationsDownloadView(View):
                 'zerr': pc.zerr if pc.zerr is not None else '',
                 'phase': pc.phase if pc.phase is not None else '',
                 'snr': pc.snr if pc.snr is not None else '',
+                'obs_date': pc.obs_date.isoformat() if pc.obs_date else '',
                 'released_at': pc.released_at.isoformat() if pc.released_at else '',
             })
 
@@ -443,7 +444,7 @@ class PublicClassificationsDownloadView(View):
         resp = HttpResponse(content_type='text/csv')
         resp['Content-Disposition'] = 'attachment; filename="classifications.csv"'
         fieldnames = ['tides_id', 'name', 'source', 'tidesclass', 'tidesclass_subclass',
-                      'probability', 'z', 'zerr', 'phase', 'snr', 'released_at']
+                      'probability', 'z', 'zerr', 'phase', 'snr', 'obs_date', 'released_at']
         writer = csv.DictWriter(resp, fieldnames=fieldnames)
         writer.writeheader()
         for r in rows:

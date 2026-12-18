@@ -152,7 +152,7 @@ def update_staging_area():
 
 def _spectrum_snapshot(target, specid=None):
     """
-    (tides_specid, snr) for the spectrum a released classification is based on.
+    (tides_specid, snr, obs_date) for the spectrum a released classification is based on.
     Falls back to the target's most recent spectrum when the classification
     doesn't record one (e.g. a human classification with no spectrum selected).
     """
@@ -160,14 +160,14 @@ def _spectrum_snapshot(target, specid=None):
 
     spec = None
     if specid is not None:
-        spec = TidesSpec.objects.filter(pk=specid).only('tides_specid', 'snr').first()
+        spec = TidesSpec.objects.filter(pk=specid).only('tides_specid', 'snr', 'obs_date').first()
     if spec is None:
         spec = (TidesSpec.objects.filter(tides=target)
                 .order_by('-obs_date', '-tides_specid')
-                .only('tides_specid', 'snr').first())
+                .only('tides_specid', 'snr', 'obs_date').first())
     if spec is None:
-        return None, None
-    return spec.tides_specid, spec.snr
+        return None, None, None
+    return spec.tides_specid, spec.snr, spec.obs_date
 
 
 def promote_staged_to_released():
@@ -228,7 +228,7 @@ def promote_staged_to_released():
                     'phase': human.phase,
                     'notes': human.comments,
                 }
-                pc_kwargs['tides_specid'], pc_kwargs['snr'] = _spectrum_snapshot(
+                pc_kwargs['tides_specid'], pc_kwargs['snr'], pc_kwargs['obs_date'] = _spectrum_snapshot(
                     target, human.spectrum_id
                 )
             else:
@@ -257,7 +257,7 @@ def promote_staged_to_released():
                 'phase': auto.phase if auto else None,
                 'notes': auto.notes if auto else None,
             }
-            pc_kwargs['tides_specid'], pc_kwargs['snr'] = _spectrum_snapshot(
+            pc_kwargs['tides_specid'], pc_kwargs['snr'], pc_kwargs['obs_date'] = _spectrum_snapshot(
                 target, auto.tides_specid if auto else None
             )
 

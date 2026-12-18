@@ -21,10 +21,11 @@ UPDATE public_classification pc
  WHERE pc.tides_specid IS NULL;
 
 UPDATE public_classification pc
-   SET snr = s.snr
+   SET snr = COALESCE(pc.snr, s.snr),
+       obs_date = COALESCE(pc.obs_date, s.obs_date)
   FROM tides_spec s
  WHERE s.tides_specid = pc.tides_specid
-   AND pc.snr IS NULL;
+   AND (pc.snr IS NULL OR pc.obs_date IS NULL);
 """
 
 REQUIRED_TABLES = {'public_classification', 'human_classifications',
@@ -56,6 +57,11 @@ class Migration(migrations.Migration):
             model_name='publicclassification',
             name='snr',
             field=models.FloatField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name='publicclassification',
+            name='obs_date',
+            field=models.DateTimeField(blank=True, null=True),
         ),
         migrations.RunPython(backfill, migrations.RunPython.noop),
     ]

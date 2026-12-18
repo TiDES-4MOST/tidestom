@@ -37,6 +37,8 @@
       <th>Prob</th>
       <th>z</th>
       <th title="Signal-to-noise of the spectrum the classification is based on">S/N</th>
+      <th title="Observation date of the spectrum the classification is based on">Observed</th>
+      <th>Released</th>
     </tr>
   </thead>
   <tbody>
@@ -58,9 +60,11 @@
         <td>{{ pc.probability|floatformat:3|default:"—" }}</td>
         <td>{{ pc.z|floatformat:4|default:"—" }}</td>
         <td>{{ pc.snr|floatformat:1|default:"—" }}</td>
+        <td>{{ pc.obs_date|date:"Y-m-d"|default:"—" }}</td>
+        <td>{{ pc.released_at|date:"Y-m-d" }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="8"><i>No released classifications yet.</i></td></tr>
+      <tr><td colspan="10"><i>No released classifications yet.</i></td></tr>
     {% endfor %}
   </tbody>
 </table>
