@@ -1,6 +1,7 @@
 {% extends 'tom_common/base.html' %}
 {% load bootstrap4 static tides_targets_extras %}
 {% block title %}Latest Targets{% endblock %}
+{% block body_class %}layout-wide{% endblock %}
 {% block additional_css %}
 <style>
   a.target-link:visited { color: #6f42c1; }
@@ -76,9 +77,9 @@
         </div>
       </form>
 
-      <div class="row">
+      <div class="row latest-grid">
         {% for spec in targets %}
-          <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
+          <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4 latest-card">
             <div class="card h-100">
               <div class="card-body">
                 <h5 class="card-title text-truncate">

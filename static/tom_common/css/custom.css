@@ -105,3 +105,26 @@ a:hover {
   max-height: 350px;
   overflow-y: auto;
 }
+
+/* ------------------------------------------------------------------
+ * Wide layout (opt-in per page with {% block body_class %}layout-wide{% endblock %})
+ * Lets the page grow past Bootstrap's 1140px container, capped at 1800px,
+ * and cancels the body's -10rem left shift so nothing slides off-screen.
+ * ------------------------------------------------------------------ */
+body.layout-wide {
+    margin-left: 0;
+}
+body.layout-wide main.container {
+    max-width: 1800px;
+    width: 100%;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+}
+
+/* Latest Targets: more cards per row on wide screens */
+@media (min-width: 1500px) {
+    body.layout-wide .latest-grid > .latest-card { flex: 0 0 20%; max-width: 20%; }
+}
+@media (min-width: 1800px) {
+    body.layout-wide .latest-grid > .latest-card { flex: 0 0 16.6667%; max-width: 16.6667%; }
+}

@@ -1,6 +1,7 @@
 {% extends 'tom_common/base.html' %}
 {% load comments bootstrap4 tom_common_extras targets_extras observation_extras dataproduct_extras static cache classification_extras tides_targets_extras myplots_tags %}
 {% block title %}Target {{ object.name }}{% endblock %}
+{% block body_class %}layout-wide{% endblock %}
 {% block additional_css %}
 <link rel="stylesheet" href="../static/tom_common/css/custom.css">
 <style>
