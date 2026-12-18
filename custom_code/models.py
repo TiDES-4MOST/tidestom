@@ -532,6 +532,9 @@ class PublicClassification(models.Model):
     probability = models.FloatField(null=True, blank=True)
     phase = models.FloatField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    # Spectrum the released classification is based on, and its S/N (tides_spec.snr) at release time
+    tides_specid = models.BigIntegerField(null=True, blank=True)
+    snr = models.FloatField(null=True, blank=True)
 
     class Meta:
         db_table = 'public_classification'

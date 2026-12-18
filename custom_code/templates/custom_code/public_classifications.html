@@ -36,7 +36,7 @@
       <th>TiDES Subclass</th>
       <th>Prob</th>
       <th>z</th>
-      <th>Released</th>
+      <th title="Signal-to-noise of the spectrum the classification is based on">S/N</th>
     </tr>
   </thead>
   <tbody>
@@ -57,7 +57,7 @@
         <td>{% if pc.tidesclass_subclass and not pc.tidesclass.is_public_alias %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
         <td>{{ pc.probability|floatformat:3|default:"—" }}</td>
         <td>{{ pc.z|floatformat:4|default:"—" }}</td>
-        <td>{{ pc.released_at|date:"Y-m-d" }}</td>
+        <td>{{ pc.snr|floatformat:1|default:"—" }}</td>
       </tr>
     {% empty %}
       <tr><td colspan="8"><i>No released classifications yet.</i></td></tr>

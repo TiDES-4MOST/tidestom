@@ -150,6 +150,26 @@ def update_staging_area():
     return count
 
 
+def _spectrum_snapshot(target, specid=None):
+    """
+    (tides_specid, snr) for the spectrum a released classification is based on.
+    Falls back to the target's most recent spectrum when the classification
+    doesn't record one (e.g. a human classification with no spectrum selected).
+    """
+    from .models import TidesSpec
+
+    spec = None
+    if specid is not None:
+        spec = TidesSpec.objects.filter(pk=specid).only('tides_specid', 'snr').first()
+    if spec is None:
+        spec = (TidesSpec.objects.filter(tides=target)
+                .order_by('-obs_date', '-tides_specid')
+                .only('tides_specid', 'snr').first())
+    if spec is None:
+        return None, None
+    return spec.tides_specid, spec.snr
+
+
 def promote_staged_to_released():
     """
     Promote all 'ready'-tagged unreleased targets to public.
@@ -208,6 +228,9 @@ def promote_staged_to_released():
                     'phase': human.phase,
                     'notes': human.comments,
                 }
+                pc_kwargs['tides_specid'], pc_kwargs['snr'] = _spectrum_snapshot(
+                    target, human.spectrum_id
+                )
             else:
                 use_human = False  # no human class exists; fall back to auto
 
@@ -234,6 +257,9 @@ def promote_staged_to_released():
                 'phase': auto.phase if auto else None,
                 'notes': auto.notes if auto else None,
             }
+            pc_kwargs['tides_specid'], pc_kwargs['snr'] = _spectrum_snapshot(
+                target, auto.tides_specid if auto else None
+            )
 
         PublicClassification.objects.update_or_create(
             tides=target,
