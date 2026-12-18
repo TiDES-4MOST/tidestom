@@ -40,6 +40,7 @@ from custom_code.services import (
     mark_released,
     unmark_released,
     get_host_z_tag,
+    apply_human_confidence,
 )
 from django.views import View   # <-- IMPORTANT
 
@@ -394,6 +395,14 @@ class SubmitClassificationView(LoginRequiredMixin, FormView):
                                 target.pk, self.request.user)
             except Exception as e:
                 logger.exception(f"Failed to add 'host z' tag to target={target.pk}: {e}")
+
+        # 'Confident?' -> 'human classification ok' / 'unsure' (after the save above,
+        # so the review-status signal sees the human classification)
+        try:
+            tag_name = apply_human_confidence(target, form.cleaned_data.get('confident'), self.request.user)
+            logger.info("Confidence tag '%s' set on target %s by %s", tag_name, target.pk, self.request.user)
+        except Exception as e:
+            logger.exception(f"Failed to set human confidence tag on target={target.pk}: {e}")
 
         return redirect(self.get_success_url())
 

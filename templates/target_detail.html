@@ -3,6 +3,27 @@
 {% block title %}Target {{ object.name }}{% endblock %}
 {% block additional_css %}
 <link rel="stylesheet" href="../static/tom_common/css/custom.css">
+<style>
+  /* Classification panel: one softly tinted, rounded card per subsection */
+  .cls-box {
+    border: 1px solid var(--cls-border);
+    background: var(--cls-bg);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.9rem;
+  }
+  .cls-box > :last-child { margin-bottom: 0; }
+  .cls-box h4, .cls-box-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 0 0 0.6rem;
+  }
+  .cls-box .form-control { background-color: #fff; }
+  .cls-box--submit  { --cls-bg: #eef5fc; --cls-border: #d4e4f4; }
+  .cls-box--auto    { --cls-bg: #f5f6f8; --cls-border: #e1e4e8; }
+  .cls-box--human   { --cls-bg: #eff8f1; --cls-border: #d3e9d8; }
+  .cls-box--history { --cls-bg: #fbf8ef; --cls-border: #ece3c8; }
+</style>
 {% endblock %}
 {% block content %}
 
@@ -1110,10 +1131,14 @@ function getCookie(name) {
 
       <h3>Classifications</h3>
       {% if request.user.is_authenticated %}
-      {% classification_form target.id %}
+      <div class="cls-box cls-box--submit">
+        {% classification_form target.id %}
+      </div>
       {% endif %}
 
       {% if pipeline_classifications %}
+      <div class="cls-box cls-box--auto">
+      <div class="cls-box-title">Pipeline classifications</div>
       <div class="mb-2">
         <label for="pipeline-class-select"><strong>View per-spectrum classification:</strong></label>
         <select id="pipeline-class-select" class="form-control form-control-sm" style="max-width: 360px;">
@@ -1182,8 +1207,10 @@ function getCookie(name) {
         }
       })();
       </script>
+      </div>
       {% endif %}
 
+      <div class="cls-box cls-box--human">
       <p>
         <u><strong>Human Classification:</strong></u>
         {% if aggregated_human_class %}
@@ -1199,7 +1226,9 @@ function getCookie(name) {
           <br><i>No human classifications submitted yet.</i>
         {% endif %}
       </p>
+      </div>
 
+      <div class="cls-box cls-box--history">
       <p>
         <u><strong>All Human Classifications:</strong></u>
         {% if human_classifications %}
@@ -1217,6 +1246,7 @@ function getCookie(name) {
           <br><i>No human classifications submitted yet.</i>
         {% endif %}
       </p>
+      </div>
     </div>
   </div>
 

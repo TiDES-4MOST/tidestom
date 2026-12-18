@@ -26,6 +26,11 @@ class TidesTargetForm(forms.Form):
     sn_z = forms.FloatField(required=False, min_value=0.0, label="Redshift (SN)")
     host_z = forms.FloatField(required=False, min_value=0.0, label="Redshift (Host)")
     phase = forms.FloatField(required=False, label="Phase (days)")
+    confident = forms.ChoiceField(
+        label='Confident?',
+        choices=[('', '----'), ('yes', 'Yes'), ('no', 'No')],
+        help_text="Yes tags the target 'human classification ok'; No tags it 'human classification unsure'.",
+    )
 
     def __init__(self, *args, **kwargs):
         target = kwargs.pop('target', None)
