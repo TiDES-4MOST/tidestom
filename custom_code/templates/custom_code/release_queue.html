@@ -40,6 +40,12 @@
     user-select: none;
   }
   .badge-status:hover { opacity: .8; }
+  /* Sortable headers */
+  .rq-table th.sortable { cursor: pointer; user-select: none; }
+  .rq-table th.sortable:hover { background: #f1f3f5; }
+  .rq-table th.sortable::after { content: ' \2195'; color: #adb5bd; font-size: .8em; }
+  .rq-table th.sort-asc::after  { content: ' \25B2'; color: #495057; }
+  .rq-table th.sort-desc::after { content: ' \25BC'; color: #495057; }
   .badge-status.disabled { opacity: .5; pointer-events: none; }
   /* Mobile: make table horizontally scrollable */
   @media (max-width: 768px) {
@@ -106,16 +112,17 @@
       <thead>
         <tr>
           <th><input type="checkbox" id="select-all"></th>
-          <th class="col-name">Name</th>
-          <th>Auto TidesClass</th>
-          <th>Auto Class</th>
-          <th>Auto Sub</th>
-          <th>Auto z</th>
-          <th>Auto Prob</th>
-          <th>Human Class</th>
-          <th>Human Sub</th>
-          <th>Human z</th>
-          <th>Status</th>
+          <th class="sortable" data-type="num" title="Numeric tides_id">ID</th>
+          <th class="col-name sortable" data-type="text">Name</th>
+          <th class="sortable" data-type="num" title="S/N of the spectrum that will be released">S/N</th>
+          <th class="sortable" data-type="text" title="TiDES class; the classifier's raw label is shown in grey where it differs">Auto Class</th>
+          <th class="sortable" data-type="text">Auto Sub</th>
+          <th class="sortable" data-type="num">Auto z</th>
+          <th class="sortable" data-type="num">Auto Prob</th>
+          <th class="sortable" data-type="text">Human Class</th>
+          <th class="sortable" data-type="text">Human Sub</th>
+          <th class="sortable" data-type="num">Human z</th>
+          <th class="sortable" data-type="status">Status</th>
         </tr>
       </thead>
       <tbody>
@@ -124,19 +131,21 @@
             <td>
               <input type="checkbox" name="target_id" value="{{ item.target.id }}">
             </td>
+            <td>{{ item.target.id }}</td>
             <td class="col-name">
               <a href="{% url 'target_detail' item.target.id %}">{{ item.target.name }}</a>
             </td>
-            <td>
+            <td {% if item.spec_id %}title="tides_specid {{ item.spec_id }}"{% endif %}>
+              {% if item.snr is not None %}{{ item.snr|floatformat:1 }}{% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+            <td data-sort="{{ item.auto_tidesclass|default:item.auto_class|default:'' }}">
               {% if item.auto_tidesclass %}
                 <span class="badge badge-success">{{ item.auto_tidesclass }}</span>
-              {% else %}
-                <span class="text-muted">—</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if item.auto_class %}
-                <span class="badge badge-info">{{ item.auto_class }}</span>
+                {% if item.auto_class and item.auto_class != item.auto_tidesclass %}
+                  <small class="text-muted" title="Raw classifier label">{{ item.auto_class }}</small>
+                {% endif %}
+              {% elif item.auto_class %}
+                <span class="badge badge-info" title="Raw classifier label (not mapped to a TiDES class)">{{ item.auto_class }}</span>
               {% else %}
                 <span class="text-muted">—</span>
               {% endif %}
@@ -192,7 +201,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="11" class="text-center text-muted"><i>No unreleased targets match your filters.</i></td></tr>
+          <tr><td colspan="12" class="text-center text-muted"><i>No unreleased targets match your filters.</i></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -206,6 +215,47 @@ document.getElementById('select-all')?.addEventListener('change', function(e) {
     cb.checked = e.target.checked;
   });
 });
+
+// Click-to-sort column headers. Blank cells ("—") always sort last.
+(function() {
+  const table = document.querySelector('.rq-table');
+  if (!table) return;
+  const tbody = table.tBodies[0];
+  const headers = Array.from(table.tHead.rows[0].cells);
+
+  function cellValue(row, idx, type) {
+    const cell = row.cells[idx];
+    if (!cell) return null;
+    if (type === 'status') {
+      const b = cell.querySelector('.badge-status');
+      return b && b.dataset.ready === 'true' ? 1 : 0;   // needs-review first when ascending
+    }
+    const raw = (cell.dataset.sort !== undefined ? cell.dataset.sort : cell.textContent).trim();
+    if (raw === '' || raw === '—') return null;
+    if (type === 'num') { const n = parseFloat(raw); return isNaN(n) ? null : n; }
+    return raw.toLowerCase();
+  }
+
+  headers.forEach((th, idx) => {
+    if (!th.classList.contains('sortable')) return;
+    th.addEventListener('click', () => {
+      const asc = !th.classList.contains('sort-asc');
+      headers.forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+      th.classList.add(asc ? 'sort-asc' : 'sort-desc');
+      const type = th.dataset.type;
+      const rows = Array.from(tbody.rows).filter(r => r.cells.length > 1);
+      rows.sort((a, b) => {
+        const va = cellValue(a, idx, type), vb = cellValue(b, idx, type);
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        const cmp = (type === 'text') ? va.localeCompare(vb, undefined, {numeric: true}) : va - vb;
+        return asc ? cmp : -cmp;
+      });
+      rows.forEach(r => tbody.appendChild(r));
+    });
+  });
+})();
 
 // CSRF helper
 if (typeof window.getCookie === 'undefined') {

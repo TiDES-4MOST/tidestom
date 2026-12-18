@@ -539,7 +539,7 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
     template_name = 'custom_code/release_queue.html'
 
     def get_context_data(self, **kwargs):
-        from custom_code.services import update_staging_area
+        from custom_code.services import update_staging_area, _spectrum_snapshot
 
         ctx = super().get_context_data(**kwargs)
 
@@ -591,8 +591,21 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
                     .order_by('-id')
                     .first()
                 )
+            # Spectrum the release would be based on (same rule as promote_staged_to_released)
+            use_human = human_class is not None and (
+                'auto classification bad' in target_tags or
+                'human classification ok' in target_tags
+            )
+            if use_human:
+                rel_specid = human_class.spectrum_id
+            else:
+                rel_specid = auto_class.tides_specid if auto_class else None
+            spec_id, spec_snr, _ = _spectrum_snapshot(target, rel_specid)
+
             target_data.append({
                 'target': target,
+                'spec_id': spec_id,
+                'snr': spec_snr,
                 'auto_tidesclass': auto_class.tidesclass.name if auto_class and auto_class.tidesclass_id else None,
                 'auto_class': auto_class.sn_type if auto_class else None,
                 'auto_subclass': (
@@ -608,8 +621,8 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
                 'is_ready': is_ready,
             })
 
-        # Sort by ready status first (needs review first), then by name
-        target_data.sort(key=lambda x: (x['is_ready'], x['target'].name))
+        # Sort by ready status first (needs review first), then by tides_id
+        target_data.sort(key=lambda x: (x['is_ready'], x['target'].pk))
 
         ctx['target_data'] = target_data
         ctx['total_count'] = len(target_data)
