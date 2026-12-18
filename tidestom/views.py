@@ -216,6 +216,7 @@ class MyTargetDetailView(DetailView):
                     g = (
                         PipelineClassificationGlobal.objects
                         .filter(tides=target, tides_specid=specid)
+                        .select_related('tidesclass', 'tidesclass_subclass')
                         .order_by('-probability')
                         .first()
                     )

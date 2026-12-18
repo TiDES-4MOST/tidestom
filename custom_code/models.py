@@ -177,7 +177,23 @@ class TidesTarget(TomTarget):
 
     @property
     def latest_auto_classification(self):
-        return self.pipeline_classifications_global.order_by('-id').first()
+        """
+        The combined pipeline classification of the target's most recent
+        classified spectrum. Rows without a tides_specid (orphans written by the
+        old patch_002 trigger) are only used when no per-spectrum row exists.
+        """
+        qs = self.pipeline_classifications_global.select_related('tidesclass', 'tidesclass_subclass')
+        latest_specid = (
+            TidesSpec.objects
+            .filter(tides_id=self.pk,
+                    tides_specid__in=qs.filter(tides_specid__isnull=False).values('tides_specid'))
+            .order_by('-obs_date', '-tides_specid')
+            .values_list('tides_specid', flat=True)
+            .first()
+        )
+        if latest_specid is not None:
+            return qs.filter(tides_specid=latest_specid).first()
+        return qs.order_by('-id').first()
 
     @property
     def latest_human_classification(self):

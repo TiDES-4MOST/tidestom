@@ -260,12 +260,7 @@ def promote_staged_to_released():
                 use_human = False  # no human class exists; fall back to auto
 
         if not use_human:
-            auto = (
-                target.pipeline_classifications_global
-                .select_related('tidesclass', 'tidesclass_subclass')
-                .order_by('-id')
-                .first()
-            )
+            auto = target.latest_auto_classification
             pc_kwargs = {
                 'source': PublicClassification.SOURCE_AUTO,
                 'sn_type': (

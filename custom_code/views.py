@@ -584,13 +584,6 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
                 .values_list('tag__name', flat=True)
             )
 
-            if auto_class and auto_class.tidesclass_id:
-                auto_class = (
-                    target.pipeline_classifications_global
-                    .select_related('tidesclass', 'tidesclass_subclass')
-                    .order_by('-id')
-                    .first()
-                )
             # Spectrum the release would be based on (same rule as promote_staged_to_released)
             use_human = human_class is not None and (
                 'auto classification bad' in target_tags or
