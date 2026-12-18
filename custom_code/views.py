@@ -4,6 +4,7 @@ from django.views import View
 from django.views.generic import TemplateView, ListView  # <-- add this
 from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.db.models import Q
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.decorators.http import require_POST
 from custom_code.models import (
@@ -391,7 +392,12 @@ class PublicClassificationsView(TemplateView):
             except ValueError:
                 pass
         if ctype:
-            qs = qs.filter(tidesclass__name=ctype)
+            # Filter on the public label, so e.g. 'Unclassified' matches Galaxy and Noise
+            # without exposing the internal names.
+            qs = qs.filter(
+                Q(tidesclass__public_name=ctype)
+                | (Q(tidesclass__public_name__isnull=True) & Q(tidesclass__name=ctype))
+            )
             ctx['class'] = ctype
 
         ctx['classifications'] = qs[:1000]
@@ -414,12 +420,18 @@ class PublicClassificationsDownloadView(View):
                 'tides_id': pc.tides_id,
                 'name': pc.tides.name if pc.tides_id else '',
                 'source': pc.source,
-                'tidesclass': pc.tidesclass.name if pc.tidesclass_id else '',
-                'tidesclass_subclass': pc.tidesclass_subclass.sub_class if pc.tidesclass_subclass_id else '',
+                'tidesclass': pc.tidesclass.public_label if pc.tidesclass_id else '',
+                'tidesclass_subclass': (
+                    pc.tidesclass_subclass.sub_class
+                    if pc.tidesclass_subclass_id and not (pc.tidesclass_id and pc.tidesclass.is_public_alias)
+                    else ''
+                ),
                 'probability': pc.probability if pc.probability is not None else '',
                 'z': pc.z if pc.z is not None else '',
                 'zerr': pc.zerr if pc.zerr is not None else '',
                 'phase': pc.phase if pc.phase is not None else '',
+                'snr': pc.snr if pc.snr is not None else '',
+                'obs_date': pc.obs_date.isoformat() if pc.obs_date else '',
                 'released_at': pc.released_at.isoformat() if pc.released_at else '',
             })
 
@@ -432,7 +444,7 @@ class PublicClassificationsDownloadView(View):
         resp = HttpResponse(content_type='text/csv')
         resp['Content-Disposition'] = 'attachment; filename="classifications.csv"'
         fieldnames = ['tides_id', 'name', 'source', 'tidesclass', 'tidesclass_subclass',
-                      'probability', 'z', 'zerr', 'phase', 'released_at']
+                      'probability', 'z', 'zerr', 'phase', 'snr', 'obs_date', 'released_at']
         writer = csv.DictWriter(resp, fieldnames=fieldnames)
         writer.writeheader()
         for r in rows:

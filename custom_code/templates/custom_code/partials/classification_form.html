@@ -6,6 +6,14 @@
     {{ form.spectrum.label_tag }} {{ form.spectrum }}
     {{ form.spectrum.errors }}
   </div>
+  <div class="mb-2">
+    <label for="prefill-source">Pre-fill from:</label>
+    <select id="prefill-source" class="form-control form-control-sm" style="max-width: 360px;">
+      {% for key, label in prefill_sources %}
+        <option value="{{ key }}" data-label="{{ label }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
   {{ form.tidesclass.label_tag }} {{ form.tidesclass }}
   {{ form.tidesclass.errors }}
   <div id="tidesclass_other_field" style="display: none;">
@@ -27,9 +35,11 @@
   </div>
 
   <button type="submit" id="submit-classification" class="btn btn-primary" {% if not form.spectrum.field.queryset.exists %}disabled{% endif %}>Submit</button>
+  <small id="z-mismatch-warning" class="text-danger mt-1" style="display: none;"></small>
 </form>
 {{ own_classifications|json_script:"own-classifications" }}
 {{ auto_defaults|json_script:"auto-defaults" }}
+{{ form_is_bound|json_script:"form-is-bound" }}
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -40,9 +50,11 @@
     const spectrumField = document.getElementById('id_spectrum');
     const submitButton = document.getElementById('submit-classification');
     const classifications = JSON.parse(document.getElementById('own-classifications').textContent);
-    // Pre-fill values per spectrum, from the pipeline NGSF fit
+    // Pre-fill values per classifier source, then per spectrum: {ngsf: {specid: {...}}, snid: ..., auto: ...}
     const autoDefaults = JSON.parse(document.getElementById('auto-defaults').textContent);
-    const formIsBound = {{ form_is_bound|yesno:"true,false" }};
+    const sourceField = document.getElementById('prefill-source');
+    const SOURCE_KEY = 'tidestom.classificationPrefillSource';
+    const formIsBound = JSON.parse(document.getElementById('form-is-bound').textContent);
     const snZ = document.getElementById('id_sn_z');
     const hostZ = document.getElementById('id_host_z');
     const phase = document.getElementById('id_phase');
@@ -84,29 +96,115 @@
       toggleTidesclassOtherField();
       loadSubClassOptions();
     });
+    // Restore the classifier the user last chose to pre-fill from
+    try {
+      const saved = localStorage.getItem(SOURCE_KEY);
+      if (saved && [...sourceField.options].some(o => o.value === saved)) sourceField.value = saved;
+    } catch (e) { /* storage unavailable: keep the default */ }
+
+    function autoValues(source) {
+      return (autoDefaults[source] || {})[spectrumField.value] || fallbackDefaults;
+    }
+
+    // Show each classifier's answer for the selected spectrum in the dropdown
+    function updateSourceLabels() {
+      [...sourceField.options].forEach(opt => {
+        const v = autoValues(opt.value);
+        let summary;
+        if (v.missing) {
+          summary = 'no result';
+        } else {
+          const parts = [v.tidesclass || 'unmapped type'];
+          if (v.sn_z !== null && v.sn_z !== undefined && v.sn_z !== '') parts.push(`z=${Number(v.sn_z).toFixed(3)}`);
+          if (v.phase !== null && v.phase !== undefined && v.phase !== '') parts.push(`phase=${Number(v.phase).toFixed(0)} d`);
+          summary = parts.join(', ') + (v.fallback ? ' (best fit of another spectrum)' : '');
+        }
+        opt.textContent = `${opt.dataset.label} \u2014 ${summary}`;
+      });
+    }
+
+    function fillFrom(values) {
+      tidesclassField.value = values.tidesclass || '';
+      snZ.value = values.sn_z ?? '';
+      hostZ.value = values.host_z ?? '';
+      phase.value = values.phase ?? '';
+    }
+
     // Fill the form for the selected spectrum: the user's own earlier
-    // classification if there is one, otherwise the NGSF auto fit.
+    // classification if there is one, otherwise the chosen classifier's fit.
     function applySpectrum() {
       const existing = classifications[spectrumField.value];
-      const auto = autoDefaults[spectrumField.value] || fallbackDefaults;
+      updateSourceLabels();
       submitButton.textContent = existing ? 'Update' : 'Submit';
-      tidesclassField.value = existing ? (existing.tidesclass || '') : (auto.tidesclass || '');
+      fillFrom(existing || autoValues(sourceField.value));
       tidesclassOtherFieldInput.value = existing?.other || '';
-      snZ.value = (existing ? existing.sn_z : auto.sn_z) ?? '';
-      hostZ.value = (existing ? existing.host_z : auto.host_z) ?? '';
-      phase.value = (existing ? existing.phase : auto.phase) ?? '';
       toggleTidesclassOtherField();
       loadSubClassOptions(existing?.subclass || '');
+      checkRedshiftMismatch();
+    }
+
+    // Explicitly choosing a classifier refills the form from it, even over
+    // the user's own earlier classification (the button still says Update).
+    function applySource() {
+      try { localStorage.setItem(SOURCE_KEY, sourceField.value); } catch (e) {}
+      fillFrom(autoValues(sourceField.value));
+      tidesclassOtherFieldInput.value = '';
+      toggleTidesclassOtherField();
+      loadSubClassOptions('');
+      checkRedshiftMismatch();
     }
 
     spectrumField.addEventListener('change', applySpectrum);
+    sourceField.addEventListener('change', applySource);
+
+    // Warn (without blocking or linking anything) when the redshift being
+    // submitted differs from the one the spectrum plot is displayed at.
+    const zWarning = document.getElementById('z-mismatch-warning');
+    const plotZSlider = document.getElementById('redshiftSlider');
+    const plotZInput = document.getElementById('redshiftInput');
+    const Z_TOLERANCE = 0.0005;  // half the slider step (0.001)
+
+    function checkRedshiftMismatch() {
+      if (!plotZSlider || !zWarning) return;
+      const plotZ = Number(plotZSlider.value);
+      const submitted = [['SN', snZ.value], ['host', hostZ.value]]
+        .filter(([, v]) => v !== '' && isFinite(Number(v)))
+        .map(([label, v]) => [label, Number(v)]);
+      const mismatch = isFinite(plotZ) && submitted.length > 0 &&
+        submitted.every(([, z]) => Math.abs(z - plotZ) > Z_TOLERANCE);
+      if (mismatch) {
+        const values = submitted.map(([label, z]) => `${label} z = ${z.toFixed(4)}`).join(', ');
+        const msg = `⚠ Plot is displayed at z = ${plotZ.toFixed(3)}, but you are submitting ${values}.`;
+        zWarning.textContent = msg;
+        zWarning.style.display = 'block';
+        submitButton.title = msg;
+      } else {
+        zWarning.textContent = '';
+        zWarning.style.display = 'none';
+        submitButton.removeAttribute('title');
+      }
+    }
+
+    [snZ, hostZ].forEach(el => el.addEventListener('input', checkRedshiftMismatch));
+    [plotZSlider, plotZInput].forEach(el => {
+      if (!el) return;
+      el.addEventListener('input', checkRedshiftMismatch);
+      el.addEventListener('change', checkRedshiftMismatch);
+    });
+    // The plot's Reset button sets the slider from code (no input event),
+    // so also re-check on hover/focus of the submit button.
+    document.getElementById('resetRedshift')?.addEventListener('click', () => setTimeout(checkRedshiftMismatch, 0));
+    submitButton.addEventListener('mouseenter', checkRedshiftMismatch);
+    submitButton.addEventListener('focus', checkRedshiftMismatch);
     if (formIsBound) {
       // Re-displayed after a validation error: keep what the user entered
+      updateSourceLabels();
       toggleTidesclassOtherField();
       submitButton.textContent = classifications[spectrumField.value] ? 'Update' : 'Submit';
       loadSubClassOptions(tidesclassSubclassField.value);
     } else {
       applySpectrum();
     }
+    checkRedshiftMismatch();
   });
 </script>

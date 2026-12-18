@@ -1109,19 +1109,9 @@ function getCookie(name) {
       {% endif %}
 
       <h3>Classifications</h3>
-      <p>
-        <u><strong>Pipeline Classifications (summary):</strong></u>
-        {% if aggregated_pipeline_class %}
-          <br><strong>Most Common:</strong> {{ aggregated_pipeline_class.most_common_class }}
-          <br><strong>Total:</strong> {{ aggregated_pipeline_class.total_submissions }}
-          <br><strong>No. of Most Common:</strong> {{ aggregated_pipeline_class.count }}
-          {% if aggregated_pipeline_class.ratio %}
-            <br><strong>Agreement:</strong> {{ aggregated_pipeline_class.ratio|floatformat:3 }}
-          {% endif %}
-        {% else %}
-          <br><i>No pipeline classifications yet.</i>
-        {% endif %}
-      </p>
+      {% if request.user.is_authenticated %}
+      {% classification_form target.id %}
+      {% endif %}
 
       {% if pipeline_classifications %}
       <div class="mb-2">
@@ -1227,9 +1217,6 @@ function getCookie(name) {
           <br><i>No human classifications submitted yet.</i>
         {% endif %}
       </p>
-      {% if request.user.is_authenticated %}
-      {% classification_form target.id %}
-      {% endif %}
     </div>
   </div>
 
