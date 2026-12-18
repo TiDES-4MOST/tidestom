@@ -5,10 +5,24 @@ from tom_targets.models import Target as TomTarget
 User = get_user_model()
 
 class TidesClass(models.Model):
+    UNCLASSIFIED = 'Unclassified'
+
     name = models.CharField(max_length=50, unique=True)
+    # Label used on public pages and downloads. NULL = publish under `name`.
+    # Internal-only classes (e.g. 'Galaxy', 'Noise') are published as 'Unclassified'.
+    public_name = models.CharField(max_length=50, null=True, blank=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def public_label(self):
+        return self.public_name or self.name
+
+    @property
+    def is_public_alias(self):
+        """True when the public label hides the internal class name."""
+        return bool(self.public_name) and self.public_name != self.name
 
     class Meta:
         managed = False

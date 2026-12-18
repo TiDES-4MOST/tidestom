@@ -53,8 +53,8 @@
             {{ pc.source }}
           </span>
         </td>
-        <td>{% if pc.tidesclass %}{{ pc.tidesclass.name }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-        <td>{% if pc.tidesclass_subclass %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td>{% if pc.tidesclass %}{{ pc.tidesclass.public_label }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td>{% if pc.tidesclass_subclass and not pc.tidesclass.is_public_alias %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
         <td>{{ pc.probability|floatformat:3|default:"—" }}</td>
         <td>{{ pc.z|floatformat:4|default:"—" }}</td>
         <td>{{ pc.released_at|date:"Y-m-d" }}</td>
