@@ -39,6 +39,8 @@ from custom_code.services import (
     unreleased_queryset,   # make sure these exist in services.py
     mark_released,
     unmark_released,
+    get_host_z_tag,
+    apply_human_confidence,
 )
 from django.views import View   # <-- IMPORTANT
 
@@ -155,10 +157,20 @@ class MyTargetDetailView(DetailView):
                 .order_by('-count')
                 .first()
             )
+            # Redshift shown with the summary: from the most recent submission
+            # of the most common class that gave a redshift
+            representative = (
+                submissions.filter(sn_type=aggregated['sn_type'])
+                .filter(models.Q(sn_z__isnull=False) | models.Q(host_z__isnull=False))
+                .order_by('-created')
+                .first()
+            )
             context['aggregated_human_class'] = {
                 'most_common_class': aggregated['sn_type'],
                 'count': aggregated['count'],
                 'total_submissions': submissions.count(),
+                'sn_z': representative.sn_z if representative else None,
+                'host_z': representative.host_z if representative else None,
             }
         else:
             context['aggregated_human_class'] = None
@@ -204,6 +216,7 @@ class MyTargetDetailView(DetailView):
                     g = (
                         PipelineClassificationGlobal.objects
                         .filter(tides=target, tides_specid=specid)
+                        .select_related('tidesclass', 'tidesclass_subclass')
                         .order_by('-probability')
                         .first()
                     )
@@ -368,6 +381,29 @@ class SubmitClassificationView(LoginRequiredMixin, FormView):
             logger.exception(f"Failed to save HumanClassification for target={target.pk}: {e}")
             form.add_error(None, 'Unable to save the classification. Please try again.')
             return self.form_invalid(form)
+
+        # A host redshift in a manual submission means the redshift comes from
+        # host lines: switch on the 'host z' tag. A blank field never removes
+        # it, since the tag may have been set by hand or by another classifier.
+        if form.cleaned_data.get('host_z') is not None:
+            try:
+                tt, tag_created = TargetTag.objects.get_or_create(
+                    tides=target, tag=get_host_z_tag(),
+                    defaults={'user': self.request.user},
+                )
+                if tag_created:
+                    logger.info("Tag 'host z' added to target %s by %s (host_z submitted)",
+                                target.pk, self.request.user)
+            except Exception as e:
+                logger.exception(f"Failed to add 'host z' tag to target={target.pk}: {e}")
+
+        # 'Confident?' -> 'human classification ok' / 'unsure' (after the save above,
+        # so the review-status signal sees the human classification)
+        try:
+            tag_name = apply_human_confidence(target, form.cleaned_data.get('confident'), self.request.user)
+            logger.info("Confidence tag '%s' set on target %s by %s", tag_name, target.pk, self.request.user)
+        except Exception as e:
+            logger.exception(f"Failed to set human confidence tag on target={target.pk}: {e}")
 
         return redirect(self.get_success_url())
 
