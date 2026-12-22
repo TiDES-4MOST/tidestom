@@ -39,6 +39,7 @@ from specutils.manipulation import FluxConservingResampler
 import astropy.units as u
 import matplotlib.pyplot as plt
 import io
+import uuid
 
 # 1. Add this at the very top level of the file to confirm the module loads
 print("DEBUG: custom_code/views.py module loaded", flush=True)
@@ -239,9 +240,13 @@ class NGSFFormAJAXView(FormView):
             if candidate.exists():
                 p = candidate
 
-        temp_file_path = '/ngsf_api_runs/target.fits'
+        input_dir = Path('/ngsf_api_runs/uploads')
+        input_dir.mkdir(parents=True, exist_ok=True)
+
+        temp_file_path = input_dir / f'{uuid.uuid4()}{p.suffix}'
+
         shutil.copy2(str(p), temp_file_path)
-        form.cleaned_data['spectrum'] = temp_file_path
+        form.cleaned_data['spectrum'] = str(temp_file_path)
 
         workspace_obj, workspace_path = UserWorkspace.get_or_create_for_user(
                 self.request.user,
@@ -275,13 +280,7 @@ class NGSFFormAJAXView(FormView):
 
             #return JsonResponse({"success": True, "data": response.json()})
         except Exception as e:
-            return JsonResponse({"sucess": False, "errors": str(e)}, status=500)
-        finally:
-            try:
-                if os.path.exists(temp_file_path):
-                    os.remove(temp_file_path)
-            except Exception as e:
-                logger.warning(f"Failed to remove temp file {temp_file_path}: {e}")
+            return JsonResponse({"success": False, "errors": str(e)}, status=500)
 
         return JsonResponse({"success": True, "data": response.json()})
 
