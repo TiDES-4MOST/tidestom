@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", function() {
 	
 	  for (let attempt = 0; attempt < maxAttempts; attempt++) {
 		const response = await fetch(
-		  `/ngsf/job-status/${encodeURIComponent(jobId)}/`
+		  `marshal/ngsf/job-status/${encodeURIComponent(jobId)}/`
 		);
 	
 		const job = await response.json();
