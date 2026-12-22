@@ -284,6 +284,24 @@ class NGSFFormAJAXView(FormView):
 
         return JsonResponse({"success": True, "data": response.json()})
 
+    def ngsf_job_status(request, job_id):
+        try:
+            response = requests.get(
+                f"{settings.NGSF_API_URL}/ngsf_params/{job_id}",
+                timeout=30
+            )
+
+            response.raise_for_status()
+
+            return JsonResponse(response.json())
+
+        except requests.RequestException as e:
+            logger.exception("Failed to retrieve NGSF job status")
+            return JsonResponse(
+                {"error": str(e)},
+                status=502
+        )
+
 class ToggleTagView(LoginRequiredMixin, View):
     """
     POST to add/remove a tag for a target. Returns JSON:

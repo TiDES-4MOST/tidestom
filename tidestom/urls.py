@@ -174,5 +174,10 @@ urlpatterns = [
         "send-to-slack/",
         send_to_slack,
         name="send_to_slack"
-),
+    ),
+    path(
+        'ngsf/job-status/<str:job_id>/',
+        NGSFFormAJAXView.ngsf_job_status,
+        name='ngsf_job_status'
+    ),
 ]
