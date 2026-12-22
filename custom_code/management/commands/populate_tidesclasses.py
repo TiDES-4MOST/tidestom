@@ -26,6 +26,11 @@ class Command(BaseCommand):
         cv, _ = TidesClass.objects.get_or_create(name='CV')
         lbv, _ = TidesClass.objects.get_or_create(name='LBV')
         other, _ = TidesClass.objects.get_or_create(name='Other')
+        # Internal-only classes: kept in our records, published as 'Unclassified'
+        for internal_name in ('Galaxy', 'Noise'):
+            TidesClass.objects.update_or_create(
+                name=internal_name, defaults={'public_name': TidesClass.UNCLASSIFIED}
+            )
 
         '''# Create sub-classes
         sub_classes = [
