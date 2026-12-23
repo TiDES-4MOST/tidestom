@@ -599,6 +599,10 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
         # Sort by ready status first (needs review first), then by name
         target_data.sort(key=lambda x: (x['is_ready'], x['target'].name))
 
+        from custom_code.services import ready_to_release_queryset
+        ctx['ready_count'] = ready_to_release_queryset().count()
+        ctx['can_release'] = self.request.user.is_staff
+
         ctx['target_data'] = target_data
         ctx['total_count'] = len(target_data)
         ctx['total_unreleased'] = total_unreleased
@@ -651,6 +655,52 @@ class ReleaseQueueActionView(LoginRequiredMixin, View):
             return JsonResponse({'ok': True, 'results': results})
 
         return redirect(next_url)
+
+class ReleaseNowView(LoginRequiredMixin, View):
+    """
+    POST: release every 'ready' target now (same code as
+    `manage.py release_staged` / release_now.sh). Staff only.
+    """
+
+    def post(self, request):
+        from django.contrib import messages
+        from django.shortcuts import redirect
+        from django.urls import reverse
+        from custom_code.services import ReleaseInProgress, run_release
+
+        if not request.user.is_staff:
+            return HttpResponseForbidden("Only staff users can release targets.")
+
+        try:
+            result = run_release()
+        except ReleaseInProgress:
+            messages.warning(request, "A release is already running; try again shortly.")
+            return redirect(reverse('release_queue'))
+        except Exception as e:
+            logger.exception("Release failed")
+            messages.error(request, f"Release failed: {e}")
+            return redirect(reverse('release_queue'))
+
+        released = result['targets']
+        logger.info("Release by %s: %d targets released", request.user, len(released))
+        names = ', '.join(t.name for t in released[:20])
+        more = f' and {len(released) - 20} more' if len(released) > 20 else ''
+        messages.success(
+            request,
+            f"Released {len(released)} targets." + (f" ({names}{more})" if released else '')
+        )
+        tns = result.get('tns') or {}
+        if tns.get('mode') not in (None, 'off'):
+            skipped = sum(len(v) for v in (tns.get('skipped') or {}).values())
+            text = (f"TNS ({tns.get('mode')}): {len(tns.get('sent') or [])} sent, "
+                    f"{len(tns.get('dry_run') or [])} would send (dry run), "
+                    f"{len(tns.get('already_sent') or [])} already sent, {skipped} skipped.")
+            if tns.get('errors'):
+                messages.error(request, text + ' Errors: ' + '; '.join(tns['errors']))
+            else:
+                messages.info(request, text + ' Details: manage.py tns_report --dry-run, or the TNS reports in admin.')
+        return redirect(reverse('release_queue'))
+
 
 class StrictTargetUpdateView(TargetUpdateView):
     """

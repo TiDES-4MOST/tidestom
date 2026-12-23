@@ -91,6 +91,16 @@ services:
       MANAGER1: ${MANAGER1}
       TIDESRM_TOKEN_SHA256: ${TIDESRM_TOKEN_SHA256:-}
       FOURSLSLS_TOKEN_SHA256: ${FOURSLSLS_TOKEN_SHA256:-}
+      # TNS classification reporting (custom_code/tns.py); see settings.TNS
+      TNS_MODE: ${TNS_MODE:-dry_run}
+      TNS_URL: ${TNS_URL:-https://sandbox.wis-tns.org}
+      TNS_ALLOW_PRODUCTION: ${TNS_ALLOW_PRODUCTION:-false}
+      TNS_BOT_ID: ${TNS_BOT_ID:-}
+      TNS_BOT_NAME: ${TNS_BOT_NAME:-}
+      TNS_API_KEY: ${TNS_API_KEY:-}
+      TNS_GROUP_ID: ${TNS_GROUP_ID:-}
+      TNS_INSTRUMENT_ID: ${TNS_INSTRUMENT_ID:-}
+      TNS_DEFAULT_CLASSIFIER: ${TNS_DEFAULT_CLASSIFIER:-TiDES collaboration}
 
       # Django settings
       DJANGO_SECRET_KEY: "u-a)en=plsciz3d4(2*yc()4(1=#@o)bkdusqho3kx%)i&amp;0cy"

@@ -31,6 +31,7 @@ from custom_code.views import (
     TagSearchView,
     ReleaseQueueView,
     ReleaseQueueActionView,
+    ReleaseNowView,
     PublicClassificationsView,
     PublicClassificationsDownloadView,
     StrictTargetUpdateView,
@@ -159,6 +160,11 @@ urlpatterns = [
         'release-queue/apply/',
         ReleaseQueueActionView.as_view(),
         name='release_queue_apply',
+    ),
+    path(
+        'release-queue/release-now/',
+        ReleaseNowView.as_view(),
+        name='release_now',
     ),
     path(
         'public/classifications/',

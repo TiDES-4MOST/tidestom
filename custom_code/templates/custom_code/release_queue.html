@@ -93,6 +93,17 @@
   </div>
 </form>
 
+{% if can_release %}
+<form method="post" action="{% url 'release_now' %}" class="mb-3"
+      onsubmit="return confirm('Release {{ ready_count }} ready target{{ ready_count|pluralize }} to the public now? This cannot be undone from here.');">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger" {% if not ready_count %}disabled{% endif %}>
+    Release now ({{ ready_count }} ready)
+  </button>
+  <small class="text-muted ml-2">Publishes every target marked ready, not just those shown below.</small>
+</form>
+{% endif %}
+
 <form id="release-form" method="post" action="{% url 'release_queue_apply' %}">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">

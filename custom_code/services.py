@@ -1,3 +1,4 @@
+import logging
 from django.db.models import Q
 from django.db import models
 from django.contrib.auth import get_user_model
@@ -7,7 +8,6 @@ User = get_user_model()
 
 # -----------------------------------------------------------
 # Released status — now driven by tides_cand.released boolean
-# (writable by Prefect or any direct SQL/ORM call)
 # -----------------------------------------------------------
 
 def is_released(target: TidesTarget) -> bool:
@@ -160,18 +160,15 @@ def promote_staged_to_released():
       - Otherwise → use PipelineClassificationGlobal (auto)
 
     Writes/updates a PublicClassification snapshot, then sets released=True.
-    Returns the number of targets released.
+    Returns the list of targets released.
     """
     from .models import PublicClassification, TidesClass, TidesClassSubClass
 
-    ready_tag = get_ready_tag()
-    targets = (
-        TidesTarget.objects
-        .filter(target_tags__tag=ready_tag, released=False)
-        .distinct()
-    )
+    from django.db import transaction
 
-    count = 0
+    targets = list(ready_to_release_queryset())
+
+    released = []
     for target in targets:
         tags = set(target.target_tags.values_list('tag__name', flat=True))
         use_human = (
@@ -235,16 +232,77 @@ def promote_staged_to_released():
                 'notes': auto.notes if auto else None,
             }
 
-        PublicClassification.objects.update_or_create(
-            tides=target,
-            defaults=pc_kwargs,
-        )
-        count += 1
+        # Snapshot and released flag together, per target: a failure on one
+        # target leaves it unreleased without blocking the others, and only
+        # targets that got a snapshot are ever flipped.
+        with transaction.atomic():
+            PublicClassification.objects.update_or_create(
+                tides=target,
+                defaults=pc_kwargs,
+            )
+            TidesTarget.objects.filter(pk=target.pk).update(released=True)
+        released.append(target)
 
-    # Bulk-flip released flag
-    TidesTarget.objects.filter(
-        target_tags__tag=ready_tag, released=False
-    ).distinct().update(released=True)
+    return released
 
-    return count
 
+
+# -----------------------------------------------------------
+# Release trigger (shared by `manage.py release_staged`, the Release Queue
+# button and release_now.sh / cron)
+# -----------------------------------------------------------
+
+RELEASE_LOCK_ID = 4_101_957  # arbitrary, app-wide Postgres advisory lock key
+
+
+def ready_to_release_queryset():
+    """Unreleased targets tagged 'ready': exactly what a release will publish."""
+    return (
+        TidesTarget.objects
+        .filter(target_tags__tag=get_ready_tag(), released=False)
+        .distinct()
+    )
+
+
+class ReleaseInProgress(Exception):
+    """Another release (button, script or cron) is already running."""
+
+
+def run_release(dry_run: bool = False) -> dict:
+    """
+    Update the staging area, then release every 'ready' target.
+
+    Holds a Postgres advisory lock so two triggers can never release at the
+    same time; raises ReleaseInProgress if one is already running.
+
+    After releasing, released targets are reported to TNS according to
+    TNS_MODE (custom_code/tns.py). A TNS problem never undoes the release.
+
+    Returns {'newly_staged': int, 'targets': [TidesTarget], 'dry_run': bool,
+             'tns': summary dict from tns.run_tns_reporting};
+    'targets' are those released (or, for a dry run, that would be).
+    """
+    from custom_code.tns import run_tns_reporting
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock(%s)", [RELEASE_LOCK_ID])
+        if not cur.fetchone()[0]:
+            raise ReleaseInProgress("A release is already running")
+    try:
+        newly_staged = update_staging_area()
+        if dry_run:
+            targets = list(ready_to_release_queryset().order_by('name'))
+        else:
+            targets = promote_staged_to_released()
+        try:
+            # A dry-run release only previews TNS (already-released targets),
+            # without sending or logging anything.
+            tns = run_tns_reporting(force_dry_run=dry_run, record=not dry_run)
+        except Exception as e:
+            logging.getLogger(__name__).exception("TNS reporting failed")
+            tns = {'mode': 'error', 'errors': [f'stopped: {e}']}
+        return {'newly_staged': newly_staged, 'targets': targets, 'dry_run': dry_run, 'tns': tns}
+    finally:
+        with connection.cursor() as cur:
+            cur.execute("SELECT pg_advisory_unlock(%s)", [RELEASE_LOCK_ID])

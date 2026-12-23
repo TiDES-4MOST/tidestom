@@ -377,6 +377,27 @@ BROKERS = {
     }
 }
 
+# TNS classification reporting (custom_code/tns.py), run with each release.
+# All values come from the environment (.env on the prod VM).
+#   TNS_MODE: 'off' (do nothing), 'dry_run' (build + log reports, send nothing),
+#             'live' (send). Live refuses to start while any ID/credential is
+#             missing, and refuses the real TNS unless TNS_ALLOW_PRODUCTION=true.
+TNS = {
+    'MODE': os.environ.get('TNS_MODE', 'dry_run'),
+    'URL': os.environ.get('TNS_URL', 'https://sandbox.wis-tns.org'),
+    'ALLOW_PRODUCTION': os.environ.get('TNS_ALLOW_PRODUCTION', 'false').lower() in ('1', 'true', 'yes'),
+    'BOT_ID': os.environ.get('TNS_BOT_ID', ''),
+    'BOT_NAME': os.environ.get('TNS_BOT_NAME', ''),
+    'API_KEY': os.environ.get('TNS_API_KEY', ''),
+    'GROUP_ID': os.environ.get('TNS_GROUP_ID', ''),
+    'INSTRUMENT_ID': os.environ.get('TNS_INSTRUMENT_ID', ''),
+    # Used when nobody is on the duty rota for the confirmation date
+    'DEFAULT_CLASSIFIER': os.environ.get('TNS_DEFAULT_CLASSIFIER', 'TiDES collaboration'),
+    'OBSERVER': os.environ.get('TNS_OBSERVER', '4MOST'),
+    'REDUCER': os.environ.get('TNS_REDUCER', 'TiDES'),
+    'SEARCH_RADIUS_ARCSEC': float(os.environ.get('TNS_SEARCH_RADIUS_ARCSEC', '2.0')),
+}
+
 # Include or exclude specific dot separated harvester classes. If not set, all
 # harvesters will be included based on app configurations. If
 # INCLUDE_HARVESTER_CLASSES is set, only those harvesters will be included. If

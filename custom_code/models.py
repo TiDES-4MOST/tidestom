@@ -522,3 +522,91 @@ class PublicClassification(models.Model):
     class Meta:
         db_table = 'public_classification'
         ordering = ['-released_at']
+
+# ----------------------------
+# TNS reporting (local, managed). See custom_code/tns.py.
+# ----------------------------
+class TnsName(models.Model):
+    """A target's TNS object name, once found, per TNS server (sandbox names
+    must never be reused against the real TNS)."""
+    SOURCE_SURVEY_IDS = 'survey_identifiers'  # from the ingest DB (survey 9 = TNS)
+    SOURCE_CONE_SEARCH = 'cone_search'        # TNS search by position
+    SOURCE_CHOICES = [(SOURCE_SURVEY_IDS, 'Ingest survey identifiers'),
+                      (SOURCE_CONE_SEARCH, 'TNS cone search')]
+
+    tides = models.ForeignKey(
+        TidesTarget, on_delete=models.CASCADE, related_name='tns_names',
+        db_column='tides_id', db_constraint=False,
+    )
+    tns_url = models.CharField(max_length=200)
+    tns_name = models.CharField(max_length=50)
+    source = models.CharField(max_length=30, choices=SOURCE_CHOICES)
+    found_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tides_tns_name'
+        constraints = [models.UniqueConstraint(fields=('tides', 'tns_url'), name='unique_tns_name_per_server')]
+
+    def __str__(self):
+        return f'{self.tns_name} ({self.tides_id})'
+
+
+class TnsReport(models.Model):
+    """One classification report built for TNS: sent, refused, or dry run (append-only log)."""
+    OUTCOME_DRY_RUN = 'dry_run'
+    OUTCOME_SENT = 'sent'        # TNS accepted the report and gave a report_id
+    OUTCOME_REJECTED = 'rejected'
+    OUTCOME_ERROR = 'error'
+    OUTCOME_CHOICES = [(o, o) for o in (OUTCOME_DRY_RUN, OUTCOME_SENT, OUTCOME_REJECTED, OUTCOME_ERROR)]
+
+    tides = models.ForeignKey(
+        TidesTarget, on_delete=models.CASCADE, related_name='tns_reports',
+        db_column='tides_id', db_constraint=False,
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    mode = models.CharField(max_length=10)
+    tns_url = models.CharField(max_length=200)
+    tns_name = models.CharField(max_length=50)
+    objtypeid = models.IntegerField(null=True, blank=True)
+    redshift = models.CharField(max_length=20, blank=True)
+    classifier = models.TextField(blank=True)
+    spectrum_id = models.BigIntegerField(null=True, blank=True)
+    payload = models.JSONField(null=True, blank=True)
+    outcome = models.CharField(max_length=10, choices=OUTCOME_CHOICES)
+    status_code = models.IntegerField(null=True, blank=True)
+    response_text = models.TextField(blank=True)
+    report_id = models.CharField(max_length=50, blank=True)
+
+    class Meta:
+        db_table = 'tides_tns_report'
+        ordering = ['-created']
+
+    def __str__(self):
+        return f'{self.tns_name} {self.outcome} {self.created:%Y-%m-%d %H:%M}'
+
+
+class DutyRota(models.Model):
+    """Who is on classification duty, by date range. The TNS report's
+    'classifier' is whoever was on duty when the classification was confirmed."""
+    start_date = models.DateField()
+    end_date = models.DateField()
+    names = models.TextField(help_text='Classifier names as they should appear on TNS, one per line or comma-separated')
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'tides_duty_rota'
+        ordering = ['-start_date']
+
+    def __str__(self):
+        return f'{self.start_date} – {self.end_date}: {", ".join(self.name_list())}'
+
+    def name_list(self):
+        return [n.strip() for n in self.names.replace(',', '\n').splitlines() if n.strip()]
+
+    @classmethod
+    def names_on(cls, day):
+        """Names on duty on *day* (a date), in rota order; [] if nobody is."""
+        names = []
+        for rota in cls.objects.filter(start_date__lte=day, end_date__gte=day).order_by('start_date', 'pk'):
+            names += [n for n in rota.name_list() if n not in names]
+        return names
