@@ -1,5 +1,35 @@
 document.addEventListener("DOMContentLoaded", function() {
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+	async function waitForNGSFJob(jobId) {
+	  const maxAttempts = 900; // 30 minutes, polling every 2 seconds
+	
+	  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+		const response = await fetch(
+		  `marshal/ngsf/job-status/${encodeURIComponent(jobId)}/`
+		);
+	
+		const job = await response.json();
+	
+		if (!response.ok) {
+		  throw new Error(job.error || "Could not retrieve NGSF job status");
+		}
+	
+		if (job.status === "completed") {
+		  return job;
+		}
+	
+		if (job.status === "failed") {
+		  throw new Error(
+			job.error || job.message || "NGSF fitting failed"
+		  );
+		}
+	
+		await sleep(2000);
+	  }
+	
+	  throw new Error("NGSF fitting timed out while waiting for completion");
+	}
   function renderSNIDTable(rows, targetId, filePath) {
     if (!rows.length) return "<p>No data</p>";
 
@@ -109,20 +139,40 @@ document.addEventListener("DOMContentLoaded", function() {
             );
           }
 
-          // NGSF-specific HTMX
-          if (form.id === "ngsf-form") {
-            const filePath = json.data.data.file_path;
-            const container = document.getElementById('spectroscopy');
-            const targetId = container.dataset.targetId;
-            if (json.data?.data?.table) {
-              resultDiv.innerHTML = renderNGSFTable(json.data.data.table);
-            }
-
-            htmx.ajax('GET',
-              `/marshal/target_spectroscopy/${targetId}/?ngsf_path=${encodeURIComponent(filePath)}`,
-              { target: '#spectroscopy' }
-            );
-          }
+		// NGSF-specific HTMX
+		if (form.id === "ngsf-form") {
+		  resultDiv.innerHTML = "<p>NGSF job submitted. Waiting for fitting to complete...</p>";
+		
+		  const jobId = json.data.job_id;
+		
+		  if (!jobId) {
+			throw new Error("NGSF API did not return a job ID");
+		  }
+		
+		  const job = await waitForNGSFJob(jobId);
+		
+		  // The completed job should contain the fitting result.
+		  const result = job.result;
+		
+		  if (!result || !result.file_path) {
+			throw new Error("NGSF job completed but no output file path was returned");
+		  }
+		
+		  const filePath = result.file_path;
+		
+		  const container = document.getElementById('spectroscopy');
+		  const targetId = container.dataset.targetId;
+		
+		  if (result.table) {
+			resultDiv.innerHTML = renderNGSFTable(result.table);
+		  }
+		
+		  htmx.ajax(
+			'GET',
+			`/marshal/target_spectroscopy/${targetId}/?ngsf_path=${encodeURIComponent(filePath)}`,
+			{ target: '#spectroscopy' }
+		  );
+		}
 
         } else {
           resultDiv.innerHTML = `<p style="color:red;">Error: ${json.error || JSON.stringify(json.errors)}</p>`;

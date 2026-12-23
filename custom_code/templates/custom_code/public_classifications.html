@@ -36,6 +36,8 @@
       <th>TiDES Subclass</th>
       <th>Prob</th>
       <th>z</th>
+      <th title="Signal-to-noise of the spectrum the classification is based on">S/N</th>
+      <th title="Observation date of the spectrum the classification is based on">Observed</th>
       <th>Released</th>
     </tr>
   </thead>
@@ -53,14 +55,16 @@
             {{ pc.source }}
           </span>
         </td>
-        <td>{% if pc.tidesclass %}{{ pc.tidesclass.name }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-        <td>{% if pc.tidesclass_subclass %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td>{% if pc.tidesclass %}{{ pc.tidesclass.public_label }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td>{% if pc.tidesclass_subclass and not pc.tidesclass.is_public_alias %}{{ pc.tidesclass_subclass.sub_class }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
         <td>{{ pc.probability|floatformat:3|default:"—" }}</td>
         <td>{{ pc.z|floatformat:4|default:"—" }}</td>
+        <td>{{ pc.snr|floatformat:1|default:"—" }}</td>
+        <td>{{ pc.obs_date|date:"Y-m-d"|default:"—" }}</td>
         <td>{{ pc.released_at|date:"Y-m-d" }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="8"><i>No released classifications yet.</i></td></tr>
+      <tr><td colspan="10"><i>No released classifications yet.</i></td></tr>
     {% endfor %}
   </tbody>
 </table>

@@ -4,6 +4,7 @@ from django.views import View
 from django.views.generic import TemplateView, ListView  # <-- add this
 from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.db.models import Q
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.decorators.http import require_POST
 from custom_code.models import (
@@ -39,6 +40,7 @@ from specutils.manipulation import FluxConservingResampler
 import astropy.units as u
 import matplotlib.pyplot as plt
 import io
+import uuid
 
 # 1. Add this at the very top level of the file to confirm the module loads
 print("DEBUG: custom_code/views.py module loaded", flush=True)
@@ -239,9 +241,13 @@ class NGSFFormAJAXView(FormView):
             if candidate.exists():
                 p = candidate
 
-        temp_file_path = '/ngsf_api_runs/target.fits'
+        input_dir = Path('/ngsf_api_runs/uploads')
+        input_dir.mkdir(parents=True, exist_ok=True)
+
+        temp_file_path = input_dir / f'{uuid.uuid4()}{p.suffix}'
+
         shutil.copy2(str(p), temp_file_path)
-        form.cleaned_data['spectrum'] = temp_file_path
+        form.cleaned_data['spectrum'] = str(temp_file_path)
 
         workspace_obj, workspace_path = UserWorkspace.get_or_create_for_user(
                 self.request.user,
@@ -275,15 +281,27 @@ class NGSFFormAJAXView(FormView):
 
             #return JsonResponse({"success": True, "data": response.json()})
         except Exception as e:
-            return JsonResponse({"sucess": False, "errors": str(e)}, status=500)
-        finally:
-            try:
-                if os.path.exists(temp_file_path):
-                    os.remove(temp_file_path)
-            except Exception as e:
-                logger.warning(f"Failed to remove temp file {temp_file_path}: {e}")
+            return JsonResponse({"success": False, "errors": str(e)}, status=500)
 
         return JsonResponse({"success": True, "data": response.json()})
+
+    def ngsf_job_status(request, job_id):
+        try:
+            response = requests.get(
+                f"{settings.NGSF_API_URL}/ngsf_params/{job_id}",
+                timeout=30
+            )
+
+            response.raise_for_status()
+
+            return JsonResponse(response.json())
+
+        except requests.RequestException as e:
+            logger.exception("Failed to retrieve NGSF job status")
+            return JsonResponse(
+                {"error": str(e)},
+                status=502
+        )
 
 class ToggleTagView(LoginRequiredMixin, View):
     """
@@ -391,7 +409,12 @@ class PublicClassificationsView(TemplateView):
             except ValueError:
                 pass
         if ctype:
-            qs = qs.filter(tidesclass__name=ctype)
+            # Filter on the public label, so e.g. 'Unclassified' matches Galaxy and Noise
+            # without exposing the internal names.
+            qs = qs.filter(
+                Q(tidesclass__public_name=ctype)
+                | (Q(tidesclass__public_name__isnull=True) & Q(tidesclass__name=ctype))
+            )
             ctx['class'] = ctype
 
         ctx['classifications'] = qs[:1000]
@@ -414,12 +437,18 @@ class PublicClassificationsDownloadView(View):
                 'tides_id': pc.tides_id,
                 'name': pc.tides.name if pc.tides_id else '',
                 'source': pc.source,
-                'tidesclass': pc.tidesclass.name if pc.tidesclass_id else '',
-                'tidesclass_subclass': pc.tidesclass_subclass.sub_class if pc.tidesclass_subclass_id else '',
+                'tidesclass': pc.tidesclass.public_label if pc.tidesclass_id else '',
+                'tidesclass_subclass': (
+                    pc.tidesclass_subclass.sub_class
+                    if pc.tidesclass_subclass_id and not (pc.tidesclass_id and pc.tidesclass.is_public_alias)
+                    else ''
+                ),
                 'probability': pc.probability if pc.probability is not None else '',
                 'z': pc.z if pc.z is not None else '',
                 'zerr': pc.zerr if pc.zerr is not None else '',
                 'phase': pc.phase if pc.phase is not None else '',
+                'snr': pc.snr if pc.snr is not None else '',
+                'obs_date': pc.obs_date.isoformat() if pc.obs_date else '',
                 'released_at': pc.released_at.isoformat() if pc.released_at else '',
             })
 
@@ -432,7 +461,7 @@ class PublicClassificationsDownloadView(View):
         resp = HttpResponse(content_type='text/csv')
         resp['Content-Disposition'] = 'attachment; filename="classifications.csv"'
         fieldnames = ['tides_id', 'name', 'source', 'tidesclass', 'tidesclass_subclass',
-                      'probability', 'z', 'zerr', 'phase', 'released_at']
+                      'probability', 'z', 'zerr', 'phase', 'snr', 'obs_date', 'released_at']
         writer = csv.DictWriter(resp, fieldnames=fieldnames)
         writer.writeheader()
         for r in rows:
@@ -527,7 +556,7 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
     template_name = 'custom_code/release_queue.html'
 
     def get_context_data(self, **kwargs):
-        from custom_code.services import update_staging_area
+        from custom_code.services import update_staging_area, _spectrum_snapshot
 
         ctx = super().get_context_data(**kwargs)
 
@@ -572,15 +601,21 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
                 .values_list('tag__name', flat=True)
             )
 
-            if auto_class and auto_class.tidesclass_id:
-                auto_class = (
-                    target.pipeline_classifications_global
-                    .select_related('tidesclass', 'tidesclass_subclass')
-                    .order_by('-id')
-                    .first()
-                )
+            # Spectrum the release would be based on (same rule as promote_staged_to_released)
+            use_human = human_class is not None and (
+                'auto classification bad' in target_tags or
+                'human classification ok' in target_tags
+            )
+            if use_human:
+                rel_specid = human_class.spectrum_id
+            else:
+                rel_specid = auto_class.tides_specid if auto_class else None
+            spec_id, spec_snr, _ = _spectrum_snapshot(target, rel_specid)
+
             target_data.append({
                 'target': target,
+                'spec_id': spec_id,
+                'snr': spec_snr,
                 'auto_tidesclass': auto_class.tidesclass.name if auto_class and auto_class.tidesclass_id else None,
                 'auto_class': auto_class.sn_type if auto_class else None,
                 'auto_subclass': (
@@ -596,8 +631,8 @@ class ReleaseQueueView(LoginRequiredMixin, TemplateView):
                 'is_ready': is_ready,
             })
 
-        # Sort by ready status first (needs review first), then by name
-        target_data.sort(key=lambda x: (x['is_ready'], x['target'].name))
+        # Sort by ready status first (needs review first), then by tides_id
+        target_data.sort(key=lambda x: (x['is_ready'], x['target'].pk))
 
         ctx['target_data'] = target_data
         ctx['total_count'] = len(target_data)
